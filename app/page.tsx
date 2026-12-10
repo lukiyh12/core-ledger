@@ -17,7 +17,7 @@ const T = {
     disagree: "Your AIs disagree. Which one's right?", current: "current", newer: "new", from: "from",
     paste: "Paste this into any AI. Once.",
     pasteHelp: "It remembers the link and says it's connected. Or paste it in settings:",
-    know: "What your AIs know", empty: "Empty for now. Tell any AI about a deadline.",
+    know: "My Brain", knowSub: "Saved memory", empty: "Empty for now. Tell any AI about a deadline.",
     more: "More links", cal: "Calendar feed", device: "Open on another device (keep private)",
     due: "due", conflictTag: "disagreement", copy: "Copy", copied: "Copied",
     soon: "Coming next: one-click connect for Claude, ChatGPT and Gemini (MCP / official connectors), and Google sign-in.",
@@ -41,7 +41,7 @@ const T = {
     disagree: "AI끼리 말이 달라요. 어느 쪽이 맞아요?", current: "기존", newer: "새 값", from: "출처",
     paste: "아무 AI에 이 한 줄. 딱 한 번.",
     pasteHelp: "AI가 링크를 기억하고 연결됐다고 해요. 아니면 설정에 붙여 넣어요:",
-    know: "AI들이 아는 것", empty: "아직 비어 있어요. 아무 AI에게 마감 하나를 기억하라고 해 보세요.",
+    know: "내 브레인", knowSub: "저장된 정보", empty: "아직 비어 있어요. 아무 AI에게 마감 하나를 기억하라고 해 보세요.",
     more: "다른 링크", cal: "캘린더 구독", device: "다른 기기에서 열기 (공유 금지)",
     due: "마감", conflictTag: "충돌", copy: "복사", copied: "복사됨",
     soon: "다음 단계: Claude·ChatGPT·Gemini 원클릭 연결 (MCP·공식 커넥터), 구글 로그인.",
@@ -285,6 +285,34 @@ export default function Home() {
         </>
       )}
 
+      <h2 className="brainh">{t.know} <span>{t.knowSub}</span></h2>
+
+      {areas.length === 0 && <div className="card">{t.empty}</div>}
+      {areas.map((a) => (
+        <div className="area" key={a}>
+          <div className="area-name">{a}</div>
+          {facts
+            .filter((f) => f.area === a)
+            .map((f) => (
+              <div className="fact" key={f.id}>
+                <div>
+                  <div className="k">
+                    {f.key}
+                    {f.status === "needs_review" && <span className="tag">{t.conflictTag}</span>}
+                  </div>
+                  {f.value}
+                  {f.due && <span className="k"> · {t.due} {f.due}</span>}
+                  {f.note && <div className="note">{f.note}</div>}
+                </div>
+                <div className="src">
+                  {f.source}
+                  <button className="x" title={t.del} aria-label={t.del} onClick={() => del(f.id)}>×</button>
+                </div>
+              </div>
+            ))}
+        </div>
+      ))}
+
       <div className="card savebar">
         <span>{t.saveHelp}</span>
         <a className="savebtn" href={`mailto:?subject=${encodeURIComponent(t.mailSubject)}&body=${encodeURIComponent(`${t.mailBody}
@@ -316,34 +344,6 @@ ${origin}/#w=${w}`)}`}>
       <div className="pastebox">
         <input placeholder={t.pastePh} onKeyDown={(e) => { if (e.key === "Enter") openPasted((e.target as HTMLInputElement).value); }} onPaste={(e) => openPasted(e.clipboardData.getData("text"))} />
       </div>
-
-      <h2>{t.know}</h2>
-
-      {areas.length === 0 && <div className="card">{t.empty}</div>}
-      {areas.map((a) => (
-        <div className="area" key={a}>
-          <div className="area-name">{a}</div>
-          {facts
-            .filter((f) => f.area === a)
-            .map((f) => (
-              <div className="fact" key={f.id}>
-                <div>
-                  <div className="k">
-                    {f.key}
-                    {f.status === "needs_review" && <span className="tag">{t.conflictTag}</span>}
-                  </div>
-                  {f.value}
-                  {f.due && <span className="k"> · {t.due} {f.due}</span>}
-                  {f.note && <div className="note">{f.note}</div>}
-                </div>
-                <div className="src">
-                  {f.source}
-                  <button className="x" title={t.del} aria-label={t.del} onClick={() => del(f.id)}>×</button>
-                </div>
-              </div>
-            ))}
-        </div>
-      ))}
 
       <h2>{t.more}</h2>
       <div className="card">

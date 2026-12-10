@@ -61,3 +61,6 @@ main { overflow-x: hidden; }
 .savebar .savebtn, .savebar button { flex: 1; text-align: center; white-space: nowrap; }
 .note { color: #4a453c; font-size: 13px; margin-top: 4px; white-space: pre-wrap; }
 .pastebox input { width: 100%; font: inherit; font-size: 14px; padding: 11px 14px; border: 1px dashed var(--rule); border-radius: 10px; background: transparent; color: var(--ink); margin-top: 14px; }
+.brainh { font-family: var(--serif), Georgia, serif; font-size: 30px; font-weight: 400; color: var(--ink); margin-top: 28px; }
+.ko .brainh { font-family: inherit; font-weight: 700; font-size: 24px; }
+.brainh span { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 8px; }
