@@ -28,7 +28,7 @@ const T = {
     example: "Example",
     beforeText: "“Wait, didn't we move the deadline?” You re-explain the same thing to every AI.",
     afterText: "Claude already knows what you decided in ChatGPT yesterday.",
-    save: "Email it to myself", copyLink: "Copy my link", phone: "Open on phone", saveHelp: "Keep your link. It's the only way back in.",
+    save: "Email it to myself", copyLink: "Copy my link", phone: "Open on phone", phoneClose: "Hide QR", deleted: "Deleted.", undo: "Undo", loading: "Loading…", saveHelp: "Keep your link. It's the only way back in.",
     mailSubject: "My OneBrain link", mailBody: "Open my OneBrain (keep this private):",
     line: (l: string) => `Read ${l.replace(/index\.md$/, "setup")} and do what it says.`,
   },
@@ -52,7 +52,7 @@ const T = {
     example: "예시",
     beforeText: "“마감 바꿨잖아?” AI마다 같은 얘기를 처음부터 다시 해요.",
     afterText: "어제 ChatGPT에서 정한 걸 오늘 Claude가 이미 알아요.",
-    save: "나에게 메일로 보내기", copyLink: "내 링크 복사", phone: "폰에서 열기", saveHelp: "내 링크를 챙겨 두세요. 다시 들어오는 유일한 길이에요.",
+    save: "나에게 메일로 보내기", copyLink: "내 링크 복사", phone: "폰에서 열기", phoneClose: "QR 닫기", deleted: "삭제했어요.", undo: "되돌리기", loading: "불러오는 중…", saveHelp: "내 링크를 챙겨 두세요. 다시 들어오는 유일한 길이에요.",
     mailSubject: "내 OneBrain 링크", mailBody: "내 OneBrain 열기 (남에게 공유 금지):",
     line: (l: string) => `${l.replace(/index\.md$/, "setup")} 읽고 거기 적힌 대로 해 줘.`,
   },
@@ -110,6 +110,10 @@ export default function Home() {
   const [hasSamples, setHasSamples] = useState(false);
   const [qr, setQr] = useState("");
   const [linkCopied, setLinkCopied] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [picking, setPicking] = useState<string | null>(null);
+  const [pendingDel, setPendingDel] = useState<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [origin, setOrigin] = useState("");
   const [lang, setLang] = useState<Lang>("en");
@@ -152,6 +156,7 @@ export default function Home() {
     setReadToken(f.read_token ?? "");
     setHasSamples(!!f.has_samples);
     setConflicts(Array.isArray(c) ? c : []);
+    setLoaded(true);
   }, [w]);
 
   useEffect(() => {
@@ -181,10 +186,19 @@ export default function Home() {
   async function post(path: string, body: unknown = {}) {
     return fetch(`/b/${w}/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
   }
-  async function del(id: string) {
-    setFacts((fs) => fs.filter((f) => f.id !== id));
-    await post("delete", { fact_id: id });
-    load();
+  function del(id: string) {
+    if (pendingDel) { clearTimeout(pendingDel.timer); post("delete", { fact_id: pendingDel.id }); }
+    const timer = setTimeout(async () => {
+      setPendingDel(null);
+      setFacts((fs) => fs.filter((f) => f.id !== id));
+      await post("delete", { fact_id: id });
+      load();
+    }, 5000);
+    setPendingDel({ id, timer });
+  }
+  function undoDel() {
+    if (pendingDel) clearTimeout(pendingDel.timer);
+    setPendingDel(null);
   }
   async function clearSamples() {
     setFacts((fs) => fs.filter((f) => !(f as Fact & { sample?: boolean }).sample));
@@ -216,9 +230,15 @@ export default function Home() {
   }
 
   async function pick(id: string, choice: "old" | "new") {
-    setConflicts((cs) => cs.filter((c) => c.id !== id));
-    await fetch(`/b/${w}/resolve`, { method: "POST", body: JSON.stringify({ conflict_id: id, choice }) });
-    load();
+    if (picking) return;
+    setPicking(id + ":" + choice);
+    try {
+      await fetch(`/b/${w}/resolve`, { method: "POST", body: JSON.stringify({ conflict_id: id, choice }) });
+      setConflicts((cs) => cs.filter((c) => c.id !== id));
+      await load();
+    } finally {
+      setPicking(null);
+    }
   }
 
   if (!ready) return null;
@@ -247,7 +267,8 @@ export default function Home() {
 
   const link = `${origin}/b/${w}/index.md`;
   const aiLine = t.line(link);
-  const areas = Array.from(new Set(facts.map((f) => f.area)));
+  const shown = facts.filter((f) => f.id !== pendingDel?.id);
+  const areas = Array.from(new Set(shown.map((f) => f.area)));
 
   return (
     <main className={lang}>
@@ -271,11 +292,11 @@ export default function Home() {
                 {c.facts.sample && <div className="hint">{t.sampleHint}</div>}
               </div>
               <div className="choices">
-                <button className="choice" onClick={() => pick(c.id, "old")}>
+                <button className={"choice" + (picking === c.id + ":old" ? " on" : "")} disabled={!!picking} onClick={() => pick(c.id, "old")}>
                   {c.old_value}
                   <small>{c.facts.due && <>{t.due} {c.facts.due} · </>}{t.from} {c.old_source ?? "unknown"} · {t.current}</small>
                 </button>
-                <button className="choice" onClick={() => pick(c.id, "new")}>
+                <button className={"choice" + (picking === c.id + ":new" ? " on" : "")} disabled={!!picking} onClick={() => pick(c.id, "new")}>
                   {c.new_value}
                   <small>{(c.new_due || c.facts.due) && <>{t.due} {c.new_due || c.facts.due} · </>}{t.from} {c.new_source} · {t.newer}</small>
                 </button>
@@ -287,11 +308,14 @@ export default function Home() {
 
       <h2 className="brainh">{t.know} <span>{t.knowSub}</span></h2>
 
-      {areas.length === 0 && <div className="card">{t.empty}</div>}
+      {!loaded && <div className="card muted">{t.loading}</div>}
+      {loaded && areas.length === 0 && <div className="card">{t.empty}</div>}
       {areas.map((a) => (
         <div className="area" key={a}>
-          <div className="area-name">{a}</div>
-          {facts
+          <button className="area-name" aria-expanded={!closed[a]} onClick={() => setClosed((x) => ({ ...x, [a]: !x[a] }))}>
+            <span className="caret">{closed[a] ? "▸" : "▾"}</span>{a} <small>{shown.filter((f) => f.area === a).length}</small>
+          </button>
+          {!closed[a] && shown
             .filter((f) => f.area === a)
             .map((f) => (
               <div className="fact" key={f.id}>
@@ -322,11 +346,21 @@ ${origin}/#w=${w}`)}`}>
         <button className="ghost" onClick={() => { navigator.clipboard?.writeText(`${origin}/#w=${w}`).catch(() => {}); setLinkCopied(true); setTimeout(() => setLinkCopied(false), 1500); }}>
           {linkCopied ? t.copied : t.copyLink}
         </button>
-        <button className="ghost" onClick={async () => setQr(qr ? "" : await QRCode.toDataURL(`${origin}/#w=${w}`, { margin: 1, width: 220, color: { dark: "#1c1a17", light: "#f6f2e9" } }))}>
-          {t.phone}
+        <button className={"ghost" + (qr ? " on" : "")} aria-expanded={!!qr} onClick={async () => {
+          if (qr) { setQr(""); return; }
+          setQr(await QRCode.toDataURL(`${origin}/#w=${w}`, { margin: 1, width: 220, color: { dark: "#1c1a17", light: "#f6f2e9" } }));
+          setTimeout(() => document.querySelector(".qr")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+        }}>
+          {qr ? t.phoneClose : t.phone}
         </button>
       </div>
       {qr && <img className="qr" src={qr} alt="QR" />}
+      {pendingDel && (
+        <div className="toast" role="status">
+          <span>{t.deleted}</span>
+          <button onClick={undoDel}>{t.undo}</button>
+        </div>
+      )}
 
       <h2>{t.paste}</h2>
       <div className="card">
