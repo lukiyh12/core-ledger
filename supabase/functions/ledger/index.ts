@@ -1,0 +1,248 @@
+// OneBrain — one Edge Function, no LLM on the server.
+// The AI you already use does the judging; this function only keeps the rules and the ledger.
+//
+// Routes (all under /functions/v1/ledger):
+//   POST /new                         create a brain (+ sample facts), returns tokens
+//   GET  /<token>/index.md            areas, known keys, save rules        (read or write token)
+//   GET  /<token>/area/<area>.md      one area                             (read or write token)
+//   GET  /<token>/calendar.ics        facts with a due date                (read or write token)
+//   GET  /<write>/save?area&key&value&source&due   one-tap save for chat AIs without HTTP POST
+//   POST /<write>/facts               {area,key,value,source,due} or an array
+//   GET  /<write>/facts | /conflicts  JSON for the web page
+//   POST /<write>/resolve             {conflict_id, choice: "old" | "new"}
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const db = createClient(
+  Deno.env.get("SUPABASE_URL")!,
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  { auth: { persistSession: false } },
+);
+const PUBLIC_BASE = (Deno.env.get("PUBLIC_BASE") ?? "").replace(/\/$/, "");
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, content-type, x-client-info, apikey",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+};
+
+const RULES = `## Save rules (read before writing)
+SAVE only: deadlines, decisions, status changes, next actions.
+SKIP: chit-chat, brainstorm candidates, one-off questions.
+If you are not sure the user decided it, do not save it.
+One fact = area + key + value (+ optional due YYYY-MM-DD). Value under 300 characters.
+REUSE an existing key below when you mean the same thing. Only invent a new key for a new fact.`;
+
+function text(body: string, status = 200, type = "text/plain; charset=utf-8") {
+  return new Response(body, { status, headers: { ...CORS, "Content-Type": type } });
+}
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
+// "Codegeist Deadline" / "codegeist_deadline " -> "codegeist-deadline"
+export function norm(s: string | null | undefined) {
+  return (s ?? "")
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_./]+/g, "-")
+    .replace(/[^\p{L}\p{N}-]/gu, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40);
+}
+
+function linkBase(req: Request, token: string) {
+  if (PUBLIC_BASE) return `${PUBLIC_BASE}/b/${token}`;
+  return `https://${new URL(req.url).host}/functions/v1/ledger/${token}`;
+}
+
+function newToken(prefix: string) {
+  const b = new Uint8Array(12);
+  crypto.getRandomValues(b);
+  return prefix + Array.from(b, (x) => x.toString(36).padStart(2, "0")).join("").slice(0, 16);
+}
+
+type Brain = { id: string; read_token: string; write_token: string };
+type Input = { area?: string; key?: string; value?: string; source?: string; due?: string | null };
+
+async function writeFact(brain: Brain, raw: Input) {
+  const area = norm(raw.area), key = norm(raw.key);
+  const value = (raw.value ?? "").trim();
+  const due = raw.due || null;
+  if (!area) return { ok: false, error: "area is required" };
+  if (!key) return { ok: false, error: "key is required" };
+  if (!value) return { ok: false, error: "value is required" };
+  if (value.length > 300) return { ok: false, error: "value must be 300 characters or less" };
+  if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) return { ok: false, error: "due must be YYYY-MM-DD" };
+  const source = norm(raw.source) || "unknown";
+
+  const { data: existing } = await db.from("facts").select("*")
+    .eq("brain_id", brain.id).eq("area", area).eq("key", key).maybeSingle();
+  const now = new Date().toISOString();
+  if (!existing) {
+    const { error } = await db.from("facts").insert({ brain_id: brain.id, area, key, value, due, source });
+    return error ? { ok: false, error: error.message } : { ok: true, result: "saved", area, key };
+  }
+  if (existing.value === value) {
+    await db.from("facts").update({ updated_at: now, due: due ?? existing.due }).eq("id", existing.id);
+    return { ok: true, result: "unchanged", area, key };
+  }
+  // The same AI may update its own fact. A different AI saying something else becomes a conflict card.
+  if (existing.source === source && existing.status === "confirmed") {
+    await db.from("facts").update({ value, due: due ?? existing.due, updated_at: now }).eq("id", existing.id);
+    return { ok: true, result: "updated", area, key };
+  }
+  await db.from("conflicts").insert({
+    brain_id: brain.id, fact_id: existing.id,
+    old_value: existing.value, old_source: existing.source,
+    new_value: value, new_source: source, new_due: due,
+  });
+  await db.from("facts").update({ status: "needs_review" }).eq("id", existing.id);
+  return { ok: true, result: "conflict", area, key, note: "Old value kept. The user picks one on the OneBrain page." };
+}
+
+async function indexMd(req: Request, brain: Brain, canWrite: boolean) {
+  const { data: facts } = await db.from("facts").select("*").eq("brain_id", brain.id).order("updated_at", { ascending: false });
+  const areas = new Map<string, any[]>();
+  for (const f of facts ?? []) (areas.get(f.area) ?? areas.set(f.area, []).get(f.area)!).push(f);
+  const rb = linkBase(req, brain.read_token);
+  const wb = linkBase(req, brain.write_token);
+  const L = [
+    `# OneBrain`,
+    `The user's shared memory across every AI they use. Read this page first, then open only the area you need.`,
+    ``,
+    `## Areas`,
+  ];
+  if (!areas.size) L.push(`(empty — nothing saved yet)`);
+  for (const [area, list] of areas) {
+    const latest = list[0];
+    L.push(`- **${area}** (${list.length}, updated ${String(latest.updated_at).slice(0, 10)}) → ${rb}/area/${area}.md`);
+    L.push(`  keys: ${list.map((f) => f.key + (f.status === "needs_review" ? "⚠️" : "")).join(", ")}`);
+  }
+  const pending = (facts ?? []).filter((f) => f.status === "needs_review").length;
+  if (pending) L.push(``, `⚠️ ${pending} fact(s) have a conflict waiting for the user. Treat them as uncertain.`);
+  L.push(``, RULES, ``);
+  if (canWrite) {
+    L.push(
+      `## How to save`,
+      `Can't send HTTP POST (most chat apps)? Show the user this link to tap once, values URL-encoded:`,
+      `${wb}/save?source=<your-name>&area=<area>&key=<key>&value=<value>&due=<YYYY-MM-DD optional>`,
+      `Can send HTTP? POST ${wb}/facts with JSON {"area","key","value","source","due"} (or an array).`,
+    );
+  } else {
+    L.push(`(This is a read-only link. Saving needs the user's write link.)`);
+  }
+  return text(L.join("\n"));
+}
+
+async function areaMd(brain: Brain, area: string) {
+  const { data } = await db.from("facts").select("*").eq("brain_id", brain.id).eq("area", norm(area)).order("key");
+  if (!data?.length) return text(`# ${area}\n(no facts)`, 404);
+  return text([`# ${area}`, ...data.map((f) => {
+    const flag = f.status === "needs_review" ? " ⚠️ conflict pending" : "";
+    return `- ${f.key}: ${f.value}${f.due ? ` (due ${f.due})` : ""} — ${f.source}, ${String(f.updated_at).slice(0, 10)}${flag}`;
+  })].join("\n"));
+}
+
+const icsEsc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+
+async function calendar(brain: Brain) {
+  const { data } = await db.from("facts").select("*").eq("brain_id", brain.id).not("due", "is", null);
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const ev = (data ?? []).map((f) => [
+    "BEGIN:VEVENT", `UID:${f.id}@onebrain`, `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${String(f.due).replace(/-/g, "")}`,
+    `SUMMARY:${icsEsc(`[${f.area}] ${f.key}: ${f.value}`.slice(0, 120))}`,
+    `DESCRIPTION:${icsEsc(`${f.value} (from ${f.source})`)}`, "END:VEVENT",
+  ].join("\r\n"));
+  return text(["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//OneBrain//EN", "X-WR-CALNAME:OneBrain", ...ev, "END:VCALENDAR"].join("\r\n"), 200, "text/calendar; charset=utf-8");
+}
+
+async function resolve(brain: Brain, body: { conflict_id?: string; choice?: string }) {
+  const { data: c } = await db.from("conflicts").select("*").eq("id", body.conflict_id).eq("brain_id", brain.id).maybeSingle();
+  if (!c) return json({ ok: false, error: "conflict not found" }, 404);
+  if (body.choice !== "old" && body.choice !== "new") return json({ ok: false, error: "choice must be old or new" }, 400);
+  const patch: Record<string, unknown> = { status: "confirmed", updated_at: new Date().toISOString() };
+  if (body.choice === "new") Object.assign(patch, { value: c.new_value, source: c.new_source, ...(c.new_due ? { due: c.new_due } : {}) });
+  await db.from("facts").update(patch).eq("id", c.fact_id);
+  await db.from("conflicts").update({ resolved: true }).eq("id", c.id);
+  const { count } = await db.from("conflicts").select("id", { count: "exact", head: true }).eq("fact_id", c.fact_id).eq("resolved", false);
+  if (count) await db.from("facts").update({ status: "needs_review" }).eq("id", c.fact_id);
+  return json({ ok: true });
+}
+
+function daysFromNow(n: number) {
+  return new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+}
+
+async function createBrain() {
+  const { data: brain, error } = await db.from("brains")
+    .insert({ read_token: newToken("r"), write_token: newToken("w") }).select().single();
+  if (error) return json({ ok: false, error: error.message }, 500);
+  // Sample facts so a first-time visitor sees how it works, including one conflict to settle.
+  const samples: Input[] = [
+    { area: "work", key: "launch-date", value: "Public launch on Friday", due: daysFromNow(3), source: "claude" },
+    { area: "work", key: "next-action", value: "Record the 30-second demo video", source: "chatgpt" },
+    { area: "school", key: "essay-deadline", value: "Scholarship essay due", due: daysFromNow(7), source: "gemini" },
+    { area: "personal", key: "decision", value: "Moving to the Seoul office in March", source: "claude" },
+  ];
+  for (const s of samples) await writeFact(brain, s);
+  await writeFact(brain, { area: "work", key: "launch-date", value: "Public launch moved to Monday", due: daysFromNow(6), source: "chatgpt" });
+  return json({ ok: true, read_token: brain.read_token, write_token: brain.write_token });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  const url = new URL(req.url);
+  const parts = url.pathname.replace(/^.*?\/ledger\/?/, "").split("/").filter(Boolean);
+
+  try {
+    if (parts[0] === "new" && req.method === "POST") return await createBrain();
+
+    const token = parts[0] ?? "";
+    const { data: brain } = await db.from("brains").select("*")
+      .or(`read_token.eq.${token.replace(/[^a-z0-9]/g, "")},write_token.eq.${token.replace(/[^a-z0-9]/g, "")}`).maybeSingle();
+    if (!token || !brain) return text("Unknown brain link. Make one at the OneBrain page.", 404);
+    const canWrite = token === brain.write_token;
+    const path = "/" + parts.slice(1).join("/");
+
+    if (req.method === "GET" && (path === "/" || path === "/index.md")) return await indexMd(req, brain, canWrite);
+    const am = path.match(/^\/area\/([^/]+?)(\.md)?$/);
+    if (req.method === "GET" && am) return await areaMd(brain, decodeURIComponent(am[1]));
+    if (req.method === "GET" && path === "/calendar.ics") return await calendar(brain);
+
+    if (!canWrite) return text("This is a read-only link.", 403);
+
+    if (req.method === "GET" && path === "/save") {
+      const p = url.searchParams;
+      const r: any = await writeFact(brain, { area: p.get("area") ?? "", key: p.get("key") ?? "", value: p.get("value") ?? "", source: p.get("source") ?? "chat", due: p.get("due") });
+      const msg = !r.ok ? `❌ Not saved: ${r.error}`
+        : r.result === "conflict" ? `⚠️ Saved as a conflict: ${r.area} / ${r.key} already had a different value.\nOpen OneBrain to pick one.`
+        : `✅ Saved to OneBrain\n\n${r.area} / ${r.key}\n${p.get("value")}\n\nYou can close this tab.`;
+      return text(msg, r.ok ? 200 : 400);
+    }
+    if (req.method === "POST" && path === "/facts") {
+      const body = await req.json();
+      const list: Input[] = Array.isArray(body) ? body : [body];
+      const results = [];
+      for (const f of list.slice(0, 50)) results.push(await writeFact(brain, f));
+      return json({ results }, results.every((r) => r.ok) ? 200 : 400);
+    }
+    if (req.method === "GET" && path === "/facts") {
+      const { data } = await db.from("facts").select("*").eq("brain_id", brain.id).order("area").order("key");
+      return json({ read_token: brain.read_token, facts: data ?? [] });
+    }
+    if (req.method === "GET" && path === "/conflicts") {
+      const { data } = await db.from("conflicts").select("*, facts(area, key)").eq("brain_id", brain.id).eq("resolved", false).order("created_at");
+      return json(data ?? []);
+    }
+    if (req.method === "POST" && path === "/resolve") return await resolve(brain, await req.json());
+    return text("Not found", 404);
+  } catch (e) {
+    return json({ ok: false, error: String(e) }, 500);
+  }
+});
