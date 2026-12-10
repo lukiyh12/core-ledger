@@ -48,3 +48,6 @@ a { color: var(--accent); }
 .copyrow code, .fact > div { min-width: 0; }
 main { overflow-x: hidden; }
 .fact { overflow-wrap: anywhere; }
+.x { border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; padding: 0 0 0 10px; font-weight: 400; }
+.x:hover { color: var(--warn); }
+.samplebar { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 14px; padding: 8px 0; }

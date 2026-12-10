@@ -20,6 +20,8 @@ const T = {
     more: "More links", cal: "Calendar (subscribe in Google or Apple Calendar)", device: "Open this brain on another device (keep it private)",
     due: "due", conflictTag: "disagreement", copy: "Copy", copied: "Copied",
     soon: "Coming next: one-click connect for Claude, ChatGPT and Gemini (MCP / official connectors), and Google sign-in.",
+    del: "Delete", samplesNote: "These are examples so you can see how it works.", clearSamples: "Clear examples",
+    rotate: "Make new links", rotateNote: "Link leaked? Make new ones. Your AIs will need the new line.", rotateAsk: "Old links stop working right away. Continue?",
     before: "Before", after: "After", err: "That didn't go through. Tap again?",
     example: "The one line you'll paste:",
     beforeText: "“Wait, didn't we move the deadline?” You re-explain the same thing to every AI.",
@@ -41,6 +43,8 @@ const T = {
     more: "다른 링크", cal: "캘린더 (구글·애플 캘린더에서 구독)", device: "다른 기기에서 이 브레인 열기 (남에게 공유 금지)",
     due: "마감", conflictTag: "충돌", copy: "복사", copied: "복사됨",
     soon: "다음 단계: Claude·ChatGPT·Gemini 원클릭 연결 (MCP·공식 커넥터), 구글 로그인.",
+    del: "삭제", samplesNote: "어떻게 쓰는지 보여 주는 예시예요.", clearSamples: "예시 지우기",
+    rotate: "링크 새로 만들기", rotateNote: "링크가 새어 나갔으면 새로 만드세요. AI들에는 새 한 줄을 다시 붙여야 해요.", rotateAsk: "예전 링크는 바로 끊겨요. 계속할까요?",
     before: "지금", after: "OneBrain", err: "잘 안 됐어요. 한 번 더 눌러 주세요.",
     example: "붙여 넣을 한 줄은 이렇게 생겼어요:",
     beforeText: "“마감 바꿨잖아?” AI마다 같은 얘기를 처음부터 다시 해요.",
@@ -100,6 +104,7 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [facts, setFacts] = useState<Fact[]>([]);
   const [readToken, setReadToken] = useState("");
+  const [hasSamples, setHasSamples] = useState(false);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [origin, setOrigin] = useState("");
   const [lang, setLang] = useState<Lang>("en");
@@ -136,6 +141,7 @@ export default function Home() {
     ]);
     setFacts(f.facts ?? []);
     setReadToken(f.read_token ?? "");
+    setHasSamples(!!f.has_samples);
     setConflicts(Array.isArray(c) ? c : []);
   }, [w]);
 
@@ -161,6 +167,28 @@ export default function Home() {
       setErr(true);
     }
     setBusy(false);
+  }
+
+  async function post(path: string, body: unknown = {}) {
+    return fetch(`/b/${w}/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+  }
+  async function del(id: string) {
+    setFacts((fs) => fs.filter((f) => f.id !== id));
+    await post("delete", { fact_id: id });
+    load();
+  }
+  async function clearSamples() {
+    setFacts((fs) => fs.filter((f) => !(f as Fact & { sample?: boolean }).sample));
+    await post("clear-samples");
+    load();
+  }
+  async function rotate() {
+    if (!confirm(t.rotateAsk)) return;
+    const r = await post("rotate");
+    if (r.write_token) {
+      localStorage.setItem(KEY, r.write_token);
+      setW(r.write_token);
+    }
   }
 
   async function pick(id: string, choice: "old" | "new") {
@@ -251,6 +279,12 @@ ${origin}/#w=${w}`)}`}>
       </div>
 
       <h2>{t.know}</h2>
+      {hasSamples && (
+        <div className="samplebar">
+          <span>{t.samplesNote}</span>
+          <button className="ghost" onClick={clearSamples}>{t.clearSamples}</button>
+        </div>
+      )}
       {areas.length === 0 && <div className="card">{t.empty}</div>}
       {areas.map((a) => (
         <div className="area" key={a}>
@@ -267,7 +301,10 @@ ${origin}/#w=${w}`)}`}>
                   {f.value}
                   {f.due && <span className="k"> · {t.due} {f.due}</span>}
                 </div>
-                <div className="src">{f.source}</div>
+                <div className="src">
+                  {f.source}
+                  <button className="x" title={t.del} aria-label={t.del} onClick={() => del(f.id)}>×</button>
+                </div>
               </div>
             ))}
         </div>
@@ -279,6 +316,8 @@ ${origin}/#w=${w}`)}`}>
         <CopyRow value={`${origin}/b/${readToken || w}/calendar.ics`} t={t} />
         <p className="k" style={{ margin: "14px 0 6px" }}>{t.device}</p>
         <CopyRow value={`${origin}/#w=${w}`} t={t} />
+        <p className="k" style={{ margin: "14px 0 6px" }}>{t.rotateNote}</p>
+        <button className="ghost" onClick={rotate}>{t.rotate}</button>
       </div>
       <p className="foot">
         OneBrain · open source ·{" "}

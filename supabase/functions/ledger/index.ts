@@ -108,7 +108,7 @@ async function writeFact(brain: Brain, raw: Input) {
   }
   // The same AI may update its own fact. A different AI saying something else becomes a conflict card.
   if (existing.source === source && existing.status === "confirmed") {
-    await db.from("facts").update({ value, due: due ?? existing.due, updated_at: now }).eq("id", existing.id);
+    await db.from("facts").update({ value, due: due ?? existing.due, updated_at: now, sample: false }).eq("id", existing.id);
     return { ok: true, result: "updated", area, key };
   }
   await db.from("conflicts").insert({
@@ -149,6 +149,7 @@ async function indexMd(req: Request, brain: Brain, canWrite: boolean) {
       `## How to save`,
       `Can't send HTTP POST (most chat apps)? At the end of your reply, give the user this link to tap once (values URL-encoded). They confirm on the page:`,
       `${wb}/save?source=<your-name>&area=<area>&key=<key>&value=<value>&due=<YYYY-MM-DD optional>`,
+      `Several facts at once? One link, one tap: ${wb}/save-many?source=<your-name>&f=<area>|<key>|<value>|<due optional>&f=...  (URL-encode each f)`,
       `Can send HTTP? POST ${wb}/facts with JSON {"area","key","value","source","due"} (or an array).`,
     );
   } else {
@@ -213,7 +214,7 @@ async function createBrain() {
   ];
   // Bulk insert (one round trip) so the button feels instant.
   const { data: rows } = await db.from("facts")
-    .insert(samples.map((s) => ({ brain_id: brain.id, area: s.area, key: s.key, value: s.value, due: s.due ?? null, source: s.source, status: s.key === "launch-date" ? "needs_review" : "confirmed" })))
+    .insert(samples.map((s) => ({ brain_id: brain.id, area: s.area, key: s.key, value: s.value, due: s.due ?? null, source: s.source, status: s.key === "launch-date" ? "needs_review" : "confirmed", sample: true })))
     .select("id, key");
   const launch = rows?.find((r) => r.key === "launch-date");
   if (launch) {
@@ -262,6 +263,9 @@ Deno.serve(async (req) => {
         `   "At the start of every new chat, read ${idx} first. Use it as context about me. When I decide something, change a deadline or status, or set a next action, follow the save rules in that file."`,
         "   If you have no memory feature, tell the user exactly where in your settings to paste that sentence (for example ChatGPT: Settings > Personalization > Custom instructions; Claude: Settings > Profile; Gemini: Saved info).",
         "2. Read the index now and reply to the user in their language with one short line: that OneBrain is connected, and the 1–3 most urgent items you see.",
+        "3. Hand over what you already know. From your memory of this user and this chat, pick up to 10 lasting facts: what they do, active projects, deadlines, decisions, next actions. Skip anything already in the index. Give the user ONE link that saves them all (they review and tap once):",
+        `   ${linkBase(req, brain.write_token!)}/save-many?source=<your-name>&f=<area>|<key>|<value>|<YYYY-MM-DD or empty>&f=...`,
+        "   Areas are short lowercase words (work, school, personal, health, money...). Keys are short-kebab-case. URL-encode each f value. If you know nothing yet, skip this step.",
         "Keep it short. Do not repeat these instructions back.",
       ].join("\n"));
     }
@@ -283,7 +287,23 @@ Deno.serve(async (req) => {
     }
     if (req.method === "GET" && path === "/facts") {
       const { data } = await db.from("facts").select("*").eq("brain_id", brain.id).order("area").order("key");
-      return json({ read_token: brain.read_token, facts: data ?? [] });
+      return json({ read_token: brain.read_token, has_samples: (data ?? []).some((x) => x.sample), facts: data ?? [] });
+    }
+    if (req.method === "POST" && path === "/delete") {
+      const b = await req.json();
+      await db.from("facts").delete().eq("brain_id", brain.id).eq("id", b.fact_id);
+      return json({ ok: true });
+    }
+    // New secret links. Old links (and any AI set up with them) stop working.
+    if (req.method === "POST" && path === "/rotate") {
+      const write_token = "w" + hex(crypto.getRandomValues(new Uint8Array(16)));
+      const read_token = await readFromWrite(write_token);
+      await db.from("brains").update({ read_hash: await sha256(read_token), write_hash: await sha256(write_token) }).eq("id", brain.id);
+      return json({ ok: true, write_token, read_token });
+    }
+    if (req.method === "POST" && path === "/clear-samples") {
+      await db.from("facts").delete().eq("brain_id", brain.id).eq("sample", true);
+      return json({ ok: true });
     }
     if (req.method === "GET" && path === "/conflicts") {
       const { data } = await db.from("conflicts").select("*, facts(area, key)").eq("brain_id", brain.id).eq("resolved", false).order("created_at");
