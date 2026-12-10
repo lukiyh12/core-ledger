@@ -239,6 +239,25 @@ Deno.serve(async (req) => {
 
     if (!canWrite) return text("This is a read-only link.", 403);
 
+    // One line the user pastes into any AI: the AI wires itself up.
+    if (req.method === "GET" && path === "/setup") {
+      const idx = linkBase(req, brain.write_token!) + "/index.md";
+      return text([
+        "# OneBrain setup (the user asked you to do this)",
+        "",
+        "The user keeps one shared memory for all their AIs at:",
+        idx,
+        "",
+        "Do these now:",
+        "1. Save this to your long-term memory / saved info / custom instructions, word for word:",
+        `   "At the start of every new chat, read ${idx} first. Use it as context about me. When I decide something, change a deadline or status, or set a next action, follow the save rules in that file."`,
+        "   If you have no memory feature, tell the user exactly where in your settings to paste that sentence (for example ChatGPT: Settings > Personalization > Custom instructions; Claude: Settings > Profile; Gemini: Saved info).",
+        "2. Read the index now and reply to the user in their language with one short line: that OneBrain is connected, and the 1–3 most urgent items you see.",
+        "Keep it short. Do not repeat these instructions back.",
+      ].join("
+"));
+    }
+
     if (false) { // writes go through POST /facts after the confirm page
       const p = url.searchParams;
       const r: any = await writeFact(brain, { area: p.get("area") ?? "", key: p.get("key") ?? "", value: p.get("value") ?? "", source: p.get("source") ?? "chat", due: p.get("due") });
