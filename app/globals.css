@@ -51,3 +51,5 @@ main { overflow-x: hidden; }
 .x { border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; padding: 0 0 0 10px; font-weight: 400; }
 .x:hover { color: var(--warn); }
 .samplebar { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 14px; padding: 8px 0; }
+.qr { display: block; margin: 12px auto 0; width: 220px; height: 220px; border-radius: 12px; }
+.savebar span { flex: 1; }

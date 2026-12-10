@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import QRCode from "qrcode";
 
 type Fact = { id: string; area: string; key: string; value: string; due: string | null; source: string; status: string; updated_at: string };
 type Conflict = { id: string; old_value: string; old_source: string | null; new_value: string; new_source: string; new_due: string | null; facts: { area: string; key: string; due: string | null } };
@@ -15,18 +16,18 @@ const T = {
     free: "Free and open source. We don't run any AI, so there's nothing to pay for.",
     disagree: "Your AIs disagree. Which one's right?", current: "current", newer: "new", from: "from",
     paste: "Paste this into any AI. Once.",
-    pasteHelp: "It saves the link to its own memory and says “connected”. Every new chat after that already knows you. No memory feature? It'll tell you where to paste it, or open settings here:",
+    pasteHelp: "It remembers the link and says it's connected. Or paste it in settings:",
     know: "What your AIs know", empty: "Empty for now. Tell any AI about a deadline.",
-    more: "More links", cal: "Calendar (subscribe in Google or Apple Calendar)", device: "Open this brain on another device (keep it private)",
+    more: "More links", cal: "Calendar feed", device: "Open on another device (keep private)",
     due: "due", conflictTag: "disagreement", copy: "Copy", copied: "Copied",
     soon: "Coming next: one-click connect for Claude, ChatGPT and Gemini (MCP / official connectors), and Google sign-in.",
-    del: "Delete", samplesNote: "These are examples so you can see how it works.", clearSamples: "Clear examples",
-    rotate: "Make new links", rotateNote: "Link leaked? Make new ones. Your AIs will need the new line.", rotateAsk: "Old links stop working right away. Continue?",
+    footer: "Free, open source, built on Supabase", del: "Delete", samplesNote: "These are examples.", clearSamples: "Clear examples",
+    rotate: "Make new links", rotateNote: "Link leaked?", rotateAsk: "Old links stop working right away. Continue?",
     before: "Before", after: "After", err: "That didn't go through. Tap again?",
     example: "The one line you'll paste:",
     beforeText: "“Wait, didn't we move the deadline?” You re-explain the same thing to every AI.",
     afterText: "Claude already knows what you decided in ChatGPT yesterday.",
-    save: "Save my brain", saveHelp: "Your brain lives at a private link. Email it to yourself so you never lose it.",
+    save: "Email me my link", phone: "Open on phone", saveHelp: "Lose this tab, keep your brain.",
     mailSubject: "My OneBrain link", mailBody: "Open my OneBrain (keep this private):",
     line: (l: string) => `Read ${l.replace(/index\.md$/, "setup")} and do what it says.`,
   },
@@ -38,18 +39,18 @@ const T = {
     free: "무료, 오픈소스. 서버에서 AI를 안 돌려서 돈 들 데가 없어요.",
     disagree: "AI끼리 말이 달라요. 어느 쪽이 맞아요?", current: "기존", newer: "새 값", from: "출처",
     paste: "아무 AI에 이 한 줄. 딱 한 번.",
-    pasteHelp: "AI가 링크를 자기 기억에 저장하고 \"연결됐어요\"라고 해요. 그다음 새 대화는 이미 알고 시작해요. 기억 기능이 없으면 붙일 곳을 알려 주거나, 여기서 설정을 열어요:",
+    pasteHelp: "AI가 링크를 기억하고 연결됐다고 해요. 아니면 설정에 붙여 넣어요:",
     know: "AI들이 아는 것", empty: "아직 비어 있어요. 아무 AI에게 마감 하나를 기억하라고 해 보세요.",
-    more: "다른 링크", cal: "캘린더 (구글·애플 캘린더에서 구독)", device: "다른 기기에서 이 브레인 열기 (남에게 공유 금지)",
+    more: "다른 링크", cal: "캘린더 구독", device: "다른 기기에서 열기 (공유 금지)",
     due: "마감", conflictTag: "충돌", copy: "복사", copied: "복사됨",
     soon: "다음 단계: Claude·ChatGPT·Gemini 원클릭 연결 (MCP·공식 커넥터), 구글 로그인.",
-    del: "삭제", samplesNote: "어떻게 쓰는지 보여 주는 예시예요.", clearSamples: "예시 지우기",
-    rotate: "링크 새로 만들기", rotateNote: "링크가 새어 나갔으면 새로 만드세요. AI들에는 새 한 줄을 다시 붙여야 해요.", rotateAsk: "예전 링크는 바로 끊겨요. 계속할까요?",
+    footer: "무료 · 오픈소스 · Supabase", del: "삭제", samplesNote: "예시예요.", clearSamples: "예시 지우기",
+    rotate: "링크 새로 만들기", rotateNote: "링크가 새어 나갔나요?", rotateAsk: "예전 링크는 바로 끊겨요. 계속할까요?",
     before: "지금", after: "OneBrain", err: "잘 안 됐어요. 한 번 더 눌러 주세요.",
     example: "붙여 넣을 한 줄은 이렇게 생겼어요:",
     beforeText: "“마감 바꿨잖아?” AI마다 같은 얘기를 처음부터 다시 해요.",
     afterText: "어제 ChatGPT에서 정한 걸 오늘 Claude가 이미 알아요.",
-    save: "내 브레인 저장", saveHelp: "브레인은 비밀 링크에 있어요. 내 메일로 보내 두면 잃어버리지 않아요.",
+    save: "내 링크 메일로 받기", phone: "폰에서 열기", saveHelp: "탭을 닫아도 브레인은 그대로.",
     mailSubject: "내 OneBrain 링크", mailBody: "내 OneBrain 열기 (남에게 공유 금지):",
     line: (l: string) => `${l.replace(/index\.md$/, "setup")} 읽고 거기 적힌 대로 해 줘.`,
   },
@@ -105,6 +106,7 @@ export default function Home() {
   const [facts, setFacts] = useState<Fact[]>([]);
   const [readToken, setReadToken] = useState("");
   const [hasSamples, setHasSamples] = useState(false);
+  const [qr, setQr] = useState("");
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [origin, setOrigin] = useState("");
   const [lang, setLang] = useState<Lang>("en");
@@ -213,15 +215,10 @@ export default function Home() {
           <div><b>{t.before}</b><span>{t.beforeText}</span></div>
           <div><b>{t.after}</b><span>{t.afterText}</span></div>
         </div>
-        <ol className="steps">
-          <li>{t.s1}</li>
-          <li>{t.s2}</li>
-          <li>{t.s3}</li>
-        </ol>
-        <p className="k ex">{t.example}</p>
-        <code className="sample">{t.line(`${origin}/b/w3f9…/index.md`)}</code>
-        <p className="foot">{t.free}</p>
-        <p className="foot">{t.soon}</p>
+        <p className="foot">
+          {t.footer} ·{" "}
+          <a href="https://github.com/lukiyh12/core-ledger" target="_blank" rel="noreferrer">GitHub</a>
+        </p>
       </main>
     );
   }
@@ -263,7 +260,11 @@ export default function Home() {
 ${origin}/#w=${w}`)}`}>
           {t.save}
         </a>
+        <button className="ghost" onClick={async () => setQr(qr ? "" : await QRCode.toDataURL(`${origin}/#w=${w}`, { margin: 1, width: 220, color: { dark: "#1c1a17", light: "#f6f2e9" } }))}>
+          {t.phone}
+        </button>
       </div>
+      {qr && <img className="qr" src={qr} alt="QR" />}
 
       <h2>{t.paste}</h2>
       <div className="card">
@@ -326,7 +327,7 @@ ${origin}/#w=${w}`)}`}>
         </a>{" "}
         · built on Supabase
       </p>
-      <p className="foot">{t.soon}</p>
+
     </main>
   );
 }
