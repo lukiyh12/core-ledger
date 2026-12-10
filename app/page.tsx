@@ -8,44 +8,46 @@ const KEY = "onebrain_w";
 
 const T = {
   en: {
-    hero: "One memory for every AI you use.",
-    lead: "A shared notebook your AIs read before they answer. They write down decisions and deadlines. You only step in when two of them disagree.",
+    hero: "Your AIs forget. This doesn't.",
+    lead: "One notebook that ChatGPT, Claude and Gemini all read. They jot down what you decide. You only step in when they disagree.",
     make: "Make my brain", making: "Making your brain…",
-    s1: "Tap the button. No sign-up.", s2: "Paste one line into each AI you use.", s3: "When two AIs disagree, pick one. That's it.",
-    free: "Free. No AI runs on our server, so it costs nothing to run. Open source on Supabase.",
-    disagree: "Your AIs disagree — pick one", current: "current", newer: "new", from: "from",
-    paste: "Paste once in each AI's settings",
-    pasteHelp: "Do it once. Every new chat already knows you. Open your AI's settings:",
-    know: "What your AIs know", empty: "Nothing yet. Ask any AI to remember a deadline.",
+    s1: "Tap the button. No sign-up.", s2: "Paste one line into any AI. It sets itself up.", s3: "When two AIs disagree, pick one. That's it.",
+    free: "Free and open source. We don't run any AI, so there's nothing to pay for.",
+    disagree: "Your AIs disagree. Which one's right?", current: "current", newer: "new", from: "from",
+    paste: "Paste this into any AI. Once.",
+    pasteHelp: "It saves the link to its own memory and says “connected”. Every new chat after that already knows you. No memory feature? It'll tell you where to paste it, or open settings here:",
+    know: "What your AIs know", empty: "Empty for now. Tell any AI about a deadline.",
     more: "More links", cal: "{t.cal}", device: "{t.device}",
     due: "due", conflictTag: "disagreement", copy: "Copy", copied: "Copied",
     soon: "Coming next: one-click connect for Claude, ChatGPT and Gemini (MCP / official connectors), and Google sign-in.",
-    before: "Before", after: "After",
+    before: "Before", after: "After", err: "That didn't go through. Tap again?",
+    example: "The one line you'll paste:",
     beforeText: "“Wait, didn't we move the deadline?” You re-explain the same thing to every AI.",
     afterText: "Claude already knows what you decided in ChatGPT yesterday.",
     save: "Save my brain", saveHelp: "Your brain lives at a private link. Email it to yourself so you never lose it.",
     mailSubject: "My OneBrain link", mailBody: "Open my OneBrain (keep this private):",
-    line: (l: string) => `My shared memory lives at ${l} — at the start of every new chat, read it first and follow its save rules.`,
+    line: (l: string) => `Read ${l.replace(/index\.md$/, "setup")} and do what it says.`,
   },
   ko: {
-    hero: "내가 쓰는 모든 AI가 같은 기억에서 시작해요.",
-    lead: "AI들이 답하기 전에 먼저 읽는 공용 노트예요. 결정과 마감은 AI가 적고, 사람은 AI끼리 말이 다를 때만 골라요.",
+    hero: "AI는 까먹어요. 얘는 안 까먹어요.",
+    lead: "ChatGPT, Claude, Gemini가 같이 보는 노트 한 권. 정한 건 AI가 적어 두고, 말이 엇갈릴 때만 골라 주면 돼요.",
     make: "내 브레인 만들기", making: "만드는 중…",
-    s1: "버튼 한 번. 가입 없음.", s2: "쓰는 AI마다 한 줄 붙여 넣기.", s3: "AI끼리 말이 다르면 하나 고르기. 끝.",
-    free: "무료예요. 서버에서 AI를 돌리지 않아 운영비가 들지 않아요. Supabase 기반 오픈소스.",
-    disagree: "AI끼리 말이 달라요 — 하나 고르세요", current: "기존", newer: "새 값", from: "출처",
-    paste: "AI 설정에 딱 한 번 붙여 넣으세요",
-    pasteHelp: "한 번만 하면 새 대화마다 이미 알고 시작해요. AI 설정 열기:",
+    s1: "버튼 한 번. 가입 없음.", s2: "아무 AI에 한 줄 붙이면 알아서 연결돼요.", s3: "AI끼리 말이 다르면 하나 고르기. 끝.",
+    free: "무료, 오픈소스. 서버에서 AI를 안 돌려서 돈 들 데가 없어요.",
+    disagree: "AI끼리 말이 달라요. 어느 쪽이 맞아요?", current: "기존", newer: "새 값", from: "출처",
+    paste: "아무 AI에 이 한 줄. 딱 한 번.",
+    pasteHelp: "AI가 링크를 자기 기억에 저장하고 \"연결됐어요\"라고 해요. 그다음 새 대화는 이미 알고 시작해요. 기억 기능이 없으면 붙일 곳을 알려 주거나, 여기서 설정을 열어요:",
     know: "AI들이 아는 것", empty: "아직 비어 있어요. 아무 AI에게 마감 하나를 기억하라고 해 보세요.",
     more: "다른 링크", cal: "캘린더 (구글·애플 캘린더에서 구독)", device: "다른 기기에서 이 브레인 열기 (남에게 공유 금지)",
     due: "마감", conflictTag: "충돌", copy: "복사", copied: "복사됨",
     soon: "다음 단계: Claude·ChatGPT·Gemini 원클릭 연결 (MCP·공식 커넥터), 구글 로그인.",
-    before: "지금", after: "OneBrain",
+    before: "지금", after: "OneBrain", err: "잘 안 됐어요. 한 번 더 눌러 주세요.",
+    example: "붙여 넣을 한 줄은 이렇게 생겼어요:",
     beforeText: "“마감 바꿨잖아?” AI마다 같은 얘기를 처음부터 다시 해요.",
     afterText: "어제 ChatGPT에서 정한 걸 오늘 Claude가 이미 알아요.",
     save: "내 브레인 저장", saveHelp: "브레인은 비밀 링크에 있어요. 내 메일로 보내 두면 잃어버리지 않아요.",
     mailSubject: "내 OneBrain 링크", mailBody: "내 OneBrain 열기 (남에게 공유 금지):",
-    line: (l: string) => `내 공용 기억은 ${l} 에 있어. 새 대화를 시작할 때마다 먼저 읽고, 그 안의 저장 규칙을 따라 줘.`,
+    line: (l: string) => `${l.replace(/index\.md$/, "setup")} 읽고 거기 적힌 대로 해 줘.`,
   },
 };
 type Lang = keyof typeof T;
@@ -143,12 +145,20 @@ export default function Home() {
     return () => clearInterval(id);
   }, [load]);
 
+  const [err, setErr] = useState(false);
   async function create() {
     setBusy(true);
-    const r = await fetch("/b/new", { method: "POST" }).then((r) => r.json());
-    if (r.write_token) {
+    setErr(false);
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 15000);
+      const r = await fetch("/b/new", { method: "POST", signal: ctl.signal }).then((r) => r.json());
+      clearTimeout(timer);
+      if (!r.write_token) throw new Error("no token");
       localStorage.setItem(KEY, r.write_token);
       setW(r.write_token);
+    } catch {
+      setErr(true);
     }
     setBusy(false);
   }
@@ -163,13 +173,14 @@ export default function Home() {
 
   if (!w) {
     return (
-      <main>
+      <main className={lang}>
         <div className="brand"><span className="dot" />OneBrain {toggle}</div>
         <h1>{t.hero}</h1>
         <p className="lead">{t.lead}</p>
         <button className="primary" onClick={create} disabled={busy}>
           {busy ? t.making : t.make}
         </button>
+        {err && <p className="err">{t.err}</p>}
         <div className="ba">
           <div><b>{t.before}</b><span>{t.beforeText}</span></div>
           <div><b>{t.after}</b><span>{t.afterText}</span></div>
@@ -179,6 +190,8 @@ export default function Home() {
           <li>{t.s2}</li>
           <li>{t.s3}</li>
         </ol>
+        <p className="k ex">{t.example}</p>
+        <code className="sample">{t.line(`${origin}/b/w3f9…/index.md`)}</code>
         <p className="foot">{t.free}</p>
         <p className="foot">{t.soon}</p>
       </main>
@@ -190,7 +203,7 @@ export default function Home() {
   const areas = Array.from(new Set(facts.map((f) => f.area)));
 
   return (
-    <main>
+    <main className={lang}>
       <div className="brand"><span className="dot" />OneBrain {toggle}</div>
 
       {conflicts.length > 0 && (

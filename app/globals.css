@@ -41,3 +41,7 @@ a { color: var(--accent); }
 .ais { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .ais a { border: 1px solid var(--rule); border-radius: 999px; padding: 7px 14px; text-decoration: none; color: var(--ink); font-size: 14px; background: #fffdf8; }
 .ais a:hover { border-color: var(--ink); }
+.ko h1, .ko .area-name { font-family: inherit; font-weight: 700; letter-spacing: -0.03em; }
+.err { color: var(--warn); font-weight: 600; }
+.ex { color: var(--muted); font-size: 13px; margin: 24px 0 6px; }
+.sample { display: block; background: #fffdf8; border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; font: 13px/1.45 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }

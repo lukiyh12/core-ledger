@@ -211,8 +211,17 @@ async function createBrain() {
     { area: "school", key: "essay-deadline", value: "Scholarship essay due", due: daysFromNow(7), source: "gemini" },
     { area: "personal", key: "decision", value: "Moving to the Seoul office in March", source: "claude" },
   ];
-  for (const s of samples) await writeFact(brain, s);
-  await writeFact(brain, { area: "work", key: "launch-date", value: "Public launch moved to Monday", due: daysFromNow(6), source: "chatgpt" });
+  // Bulk insert (one round trip) so the button feels instant.
+  const { data: rows } = await db.from("facts")
+    .insert(samples.map((s) => ({ brain_id: brain.id, area: s.area, key: s.key, value: s.value, due: s.due ?? null, source: s.source, status: s.key === "launch-date" ? "needs_review" : "confirmed" })))
+    .select("id, key");
+  const launch = rows?.find((r) => r.key === "launch-date");
+  if (launch) {
+    await db.from("conflicts").insert({
+      brain_id: brain.id, fact_id: launch.id, old_value: "Public launch on Friday", old_source: "claude",
+      new_value: "Public launch moved to Monday", new_source: "chatgpt", new_due: daysFromNow(6),
+    });
+  }
   return json({ ok: true, read_token, write_token });
 }
 
@@ -254,8 +263,7 @@ Deno.serve(async (req) => {
         "   If you have no memory feature, tell the user exactly where in your settings to paste that sentence (for example ChatGPT: Settings > Personalization > Custom instructions; Claude: Settings > Profile; Gemini: Saved info).",
         "2. Read the index now and reply to the user in their language with one short line: that OneBrain is connected, and the 1–3 most urgent items you see.",
         "Keep it short. Do not repeat these instructions back.",
-      ].join("
-"));
+      ].join("\n"));
     }
 
     if (false) { // writes go through POST /facts after the confirm page
