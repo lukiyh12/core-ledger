@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 
-type Fact = { id: string; area: string; key: string; value: string; due: string | null; source: string; status: string; updated_at: string };
+type Fact = { id: string; area: string; key: string; value: string; due: string | null; source: string; status: string; updated_at: string; note?: string | null; sample?: boolean };
 type Conflict = { id: string; old_value: string; old_source: string | null; new_value: string; new_source: string; new_due: string | null; facts: { area: string; key: string; due: string | null; sample?: boolean } };
 
 const KEY = "onebrain_w";
@@ -124,7 +124,11 @@ export default function Home() {
     setLang(saved ?? (navigator.language.startsWith("ko") ? "ko" : "en"));
     const fromHash = new URLSearchParams(window.location.hash.slice(1)).get("w");
     const token = fromHash || localStorage.getItem(KEY);
-    if (fromHash) localStorage.setItem(KEY, fromHash);
+    if (fromHash) {
+      localStorage.setItem(KEY, fromHash);
+      // Keep the secret out of the address bar (and out of history) once it's stored.
+      history.replaceState(null, "", window.location.pathname);
+    }
     setW(token);
     setReady(true);
   }, []);
@@ -190,6 +194,7 @@ export default function Home() {
     const r = await post("rotate");
     if (r.write_token) {
       localStorage.setItem(KEY, r.write_token);
+      history.replaceState(null, "", window.location.pathname);
       setW(r.write_token);
     }
   }
@@ -309,6 +314,7 @@ ${origin}/#w=${w}`)}`}>
                   </div>
                   {f.value}
                   {f.due && <span className="k"> · {t.due} {f.due}</span>}
+                  {f.note && <div className="note">{f.note}</div>}
                 </div>
                 <div className="src">
                   {f.source}

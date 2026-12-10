@@ -6,7 +6,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 // One-tap save link for chat AIs. It never saves on GET, so link-preview bots can't write;
 // the user sees what will be saved and taps once.
 function confirmPage(token: string, p: URLSearchParams) {
-  const fact = { area: p.get("area") ?? "", key: p.get("key") ?? "", value: p.get("value") ?? "", source: p.get("source") ?? "chat", due: p.get("due") || null };
+  const fact = { area: p.get("area") ?? "", key: p.get("key") ?? "", value: p.get("value") ?? "", source: p.get("source") ?? "chat", due: p.get("due") || null, ...(p.get("note") ? { note: p.get("note") } : {}) };
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Save to OneBrain</title><style>
 body{margin:0;background:#f6f2e9;color:#1c1a17;font:17px/1.5 system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
@@ -33,8 +33,13 @@ el.textContent=x.result==='conflict'?'⚠️ Another AI said something different
 function confirmManyPage(p: URLSearchParams) {
   const source = p.get("source") ?? "chat";
   const facts = p.getAll("f").slice(0, 30).map((f) => {
-    const [area = "", key = "", value = "", due = ""] = f.split("|");
-    return { area: area.trim(), key: key.trim(), value: value.trim(), due: /^\d{4}-\d{2}-\d{2}$/.test(due.trim()) ? due.trim() : null, source };
+    // area|key|value|due — values may contain "|", so only peel a trailing date (or empty) off the end.
+    const parts = f.split("|");
+    const area = parts.shift() ?? "", key = parts.shift() ?? "";
+    let due: string | null = null;
+    const last = (parts[parts.length - 1] ?? "").trim();
+    if (parts.length > 1 && (/^\d{4}-\d{2}-\d{2}$/.test(last) || last === "")) { parts.pop(); due = last || null; }
+    return { area: area.trim(), key: key.trim(), value: parts.join("|").trim(), due, source };
   }).filter((f) => f.area && f.key && f.value);
   const rows = facts.map((f, i) => `<label class="row"><input type="checkbox" checked data-i="${i}"><span><span class="k">${esc(f.area)} / ${esc(f.key)}${f.due ? " · due " + esc(f.due) : ""}</span><br>${esc(f.value)}</span></label>`).join("");
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
