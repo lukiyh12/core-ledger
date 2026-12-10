@@ -9,7 +9,7 @@ const KEY = "onebrain_w";
 
 const T = {
   en: {
-    hero: "Your AIs forget. This doesn't.",
+    hero: "Unified memory for all the AI tools you use.",
     lead: "One notebook that ChatGPT, Claude and Gemini all read. They jot down what you decide. You only step in when they disagree.",
     make: "Make my brain", making: "Making your brain…",
     s1: "Tap the button. No sign-up.", s2: "Paste one line into any AI. It sets itself up.", s3: "When two AIs disagree, pick one. That's it.",
@@ -32,7 +32,7 @@ const T = {
     line: (l: string) => `Read ${l.replace(/index\.md$/, "setup")} and do what it says.`,
   },
   ko: {
-    hero: "AI는 까먹어요. 얘는 안 까먹어요.",
+    hero: "내가 쓰는 모든 AI를 위한 통합 메모리.",
     lead: "ChatGPT, Claude, Gemini가 같이 보는 노트 한 권. 정한 건 AI가 적어 두고, 말이 엇갈릴 때만 골라 주면 돼요.",
     make: "내 브레인 만들기", making: "만드는 중…",
     s1: "버튼 한 번. 가입 없음.", s2: "아무 AI에 한 줄 붙이면 알아서 연결돼요.", s3: "AI끼리 말이 다르면 하나 고르기. 끝.",
