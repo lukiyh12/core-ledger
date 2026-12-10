@@ -6,10 +6,10 @@ const serif = Instrument_Serif({ weight: "400", subsets: ["latin"], variable: "-
 
 export const metadata: Metadata = {
   title: "OneBrain",
-  description: "One memory for every AI you use. Free, open source, on Supabase.",
+  description: "Unified memory for all the AI tools you use.",
   openGraph: {
     title: "OneBrain",
-    description: "One memory for every AI you use. Free, open source, on Supabase.",
+    description: "Unified memory for all the AI tools you use.",
   },
 };
 
