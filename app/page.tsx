@@ -17,7 +17,7 @@ const T = {
     paste: "Paste this into any AI. Once.",
     pasteHelp: "It saves the link to its own memory and says “connected”. Every new chat after that already knows you. No memory feature? It'll tell you where to paste it, or open settings here:",
     know: "What your AIs know", empty: "Empty for now. Tell any AI about a deadline.",
-    more: "More links", cal: "{t.cal}", device: "{t.device}",
+    more: "More links", cal: "Calendar (subscribe in Google or Apple Calendar)", device: "Open this brain on another device (keep it private)",
     due: "due", conflictTag: "disagreement", copy: "Copy", copied: "Copied",
     soon: "Coming next: one-click connect for Claude, ChatGPT and Gemini (MCP / official connectors), and Google sign-in.",
     before: "Before", after: "After", err: "That didn't go through. Tap again?",
