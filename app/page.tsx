@@ -21,6 +21,7 @@ const T = {
     more: "More links", cal: "Calendar feed", device: "Open on another device (keep private)",
     due: "due", conflictTag: "disagreement", copy: "Copy", copied: "Copied",
     soon: "Coming next: one-click connect for Claude, ChatGPT and Gemini (MCP / official connectors), and Google sign-in.",
+    pastePh: "Save link opened as a search? Paste it here",
     footer: "Free, open source, built on Supabase", del: "Delete", samplesNote: "Everything here is an example for now.", sampleHint: "When two AIs disagree, you'll see a card like this. Tap one.", clearSamples: "Clear examples",
     rotate: "Make new links", rotateNote: "Link leaked?", rotateAsk: "Old links stop working right away. Continue?",
     before: "Before", after: "After", err: "That didn't go through. Tap again?",
@@ -44,6 +45,7 @@ const T = {
     more: "다른 링크", cal: "캘린더 구독", device: "다른 기기에서 열기 (공유 금지)",
     due: "마감", conflictTag: "충돌", copy: "복사", copied: "복사됨",
     soon: "다음 단계: Claude·ChatGPT·Gemini 원클릭 연결 (MCP·공식 커넥터), 구글 로그인.",
+    pastePh: "저장 링크가 검색으로 열렸나요? 여기 붙여 넣어요",
     footer: "무료 · 오픈소스 · Supabase", del: "삭제", samplesNote: "지금 보이는 건 예시예요.", sampleHint: "AI끼리 말이 다르면 이렇게 물어봐요. 눌러서 골라 보세요.", clearSamples: "예시 지우기",
     rotate: "링크 새로 만들기", rotateNote: "링크가 새어 나갔나요?", rotateAsk: "예전 링크는 바로 끊겨요. 계속할까요?",
     before: "지금", after: "OneBrain", err: "잘 안 됐어요. 한 번 더 눌러 주세요.",
@@ -199,6 +201,20 @@ export default function Home() {
     }
   }
 
+  // Some chat apps open our link as a web search. Accept the raw link or the search URL wrapping it.
+  function openPasted(raw: string) {
+    let u = raw.trim();
+    try {
+      const outer = new URL(u);
+      const inner = outer.searchParams.get("q") || outer.searchParams.get("url");
+      if (!outer.pathname.startsWith("/b/") && inner) u = inner;
+    } catch {}
+    try {
+      const target = new URL(u);
+      if (target.pathname.startsWith("/b/")) window.location.href = target.pathname + target.search;
+    } catch {}
+  }
+
   async function pick(id: string, choice: "old" | "new") {
     setConflicts((cs) => cs.filter((c) => c.id !== id));
     await fetch(`/b/${w}/resolve`, { method: "POST", body: JSON.stringify({ conflict_id: id, choice }) });
@@ -295,6 +311,10 @@ ${origin}/#w=${w}`)}`}>
           <a href="https://claude.ai/settings/profile" target="_blank" rel="noreferrer">Claude ↗</a>
           <a href="https://gemini.google.com/saved-info" target="_blank" rel="noreferrer">Gemini ↗</a>
         </div>
+      </div>
+
+      <div className="pastebox">
+        <input placeholder={t.pastePh} onKeyDown={(e) => { if (e.key === "Enter") openPasted((e.target as HTMLInputElement).value); }} onPaste={(e) => openPasted(e.clipboardData.getData("text"))} />
       </div>
 
       <h2>{t.know}</h2>
