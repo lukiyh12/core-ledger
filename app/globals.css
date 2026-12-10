@@ -29,3 +29,4 @@ button:disabled { opacity: 0.6; cursor: default; }
 .foot { color: var(--muted); font-size: 13px; margin-top: 40px; }
 a { color: var(--green); }
 @media (max-width: 560px) { .choices { grid-template-columns: 1fr; } h1 { font-size: 32px; } }
+.brand .lang { margin-left: auto; padding: 6px 12px; font-size: 13px; font-weight: 500; }

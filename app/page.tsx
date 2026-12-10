@@ -6,7 +6,41 @@ type Conflict = { id: string; old_value: string; old_source: string | null; new_
 
 const KEY = "onebrain_w";
 
-function CopyRow({ value }: { value: string }) {
+const T = {
+  en: {
+    hero: "One memory for every AI you use.",
+    lead: "Claude, ChatGPT and Gemini each forget what the others heard. OneBrain gives them one shared ledger. Your AIs save decisions and deadlines; you only step in when two of them disagree.",
+    make: "Make my brain", making: "Making your brain…",
+    s1: "Tap the button. No sign-up.", s2: "Paste one line into each AI you use.", s3: "When two AIs disagree, pick one. That's it.",
+    free: "Free. No AI runs on our server, so it costs nothing to run. Open source on Supabase.",
+    disagree: "Your AIs disagree — pick one", current: "current", newer: "new", from: "from",
+    paste: "Paste this into every AI you use",
+    pasteHelp: "ChatGPT: Custom instructions · Claude: Project instructions · Gemini: a Gem. Chat apps that can't send data give you a one-tap save link instead.",
+    know: "What your AIs know", empty: "Nothing yet. Ask any AI to remember a deadline.",
+    more: "More links", cal: "{t.cal}", device: "{t.device}",
+    due: "due", conflictTag: "disagreement", copy: "Copy", copied: "Copied",
+    soon: "Coming next: one-click connect for Claude, ChatGPT and Gemini (MCP / official connectors).",
+    line: (l: string) => `Before answering, read ${l} and follow its save rules.`,
+  },
+  ko: {
+    hero: "내가 쓰는 모든 AI가 같은 기억에서 시작해요.",
+    lead: "Claude, ChatGPT, Gemini는 서로 들은 걸 몰라요. OneBrain은 이들이 함께 쓰는 장부 하나를 줘요. 결정과 마감은 AI가 저장하고, 사람은 AI끼리 말이 다를 때만 골라요.",
+    make: "내 브레인 만들기", making: "만드는 중…",
+    s1: "버튼 한 번. 가입 없음.", s2: "쓰는 AI마다 한 줄 붙여 넣기.", s3: "AI끼리 말이 다르면 하나 고르기. 끝.",
+    free: "무료예요. 서버에서 AI를 돌리지 않아 운영비가 들지 않아요. Supabase 기반 오픈소스.",
+    disagree: "AI끼리 말이 달라요 — 하나 고르세요", current: "기존", newer: "새 값", from: "출처",
+    paste: "쓰는 AI마다 이 한 줄을 붙여 넣으세요",
+    pasteHelp: "ChatGPT: 맞춤 지시 · Claude: 프로젝트 지침 · Gemini: Gem. 데이터를 못 보내는 챗봇은 대신 '탭 한 번 저장' 링크를 줘요.",
+    know: "AI들이 아는 것", empty: "아직 비어 있어요. 아무 AI에게 마감 하나를 기억하라고 해 보세요.",
+    more: "다른 링크", cal: "캘린더 (구글·애플 캘린더에서 구독)", device: "다른 기기에서 이 브레인 열기 (남에게 공유 금지)",
+    due: "마감", conflictTag: "충돌", copy: "복사", copied: "복사됨",
+    soon: "다음 단계: Claude·ChatGPT·Gemini 원클릭 연결 (MCP·공식 커넥터).",
+    line: (l: string) => `답하기 전에 ${l} 를 읽고, 그 안의 저장 규칙을 따라 줘.`,
+  },
+};
+type Lang = keyof typeof T;
+
+function CopyRow({ value, t }: { value: string; t: (typeof T)["en"] }) {
   const [done, setDone] = useState(false);
   return (
     <div className="copyrow">
@@ -19,7 +53,7 @@ function CopyRow({ value }: { value: string }) {
           setTimeout(() => setDone(false), 1500);
         }}
       >
-        {done ? "Copied" : "Copy"}
+        {done ? t.copied : t.copy}
       </button>
     </div>
   );
@@ -33,9 +67,18 @@ export default function Home() {
   const [readToken, setReadToken] = useState("");
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [origin, setOrigin] = useState("");
+  const [lang, setLang] = useState<Lang>("en");
+  const t = T[lang];
+  const toggle = (
+    <button className="ghost lang" onClick={() => { const n = lang === "en" ? "ko" : "en"; setLang(n); localStorage.setItem("onebrain_lang", n); }}>
+      {lang === "en" ? "한국어" : "English"}
+    </button>
+  );
 
   useEffect(() => {
     setOrigin(window.location.origin);
+    const saved = localStorage.getItem("onebrain_lang") as Lang | null;
+    setLang(saved ?? (navigator.language.startsWith("ko") ? "ko" : "en"));
     const fromHash = new URLSearchParams(window.location.hash.slice(1)).get("w");
     const token = fromHash || localStorage.getItem(KEY);
     if (fromHash) localStorage.setItem(KEY, fromHash);
@@ -81,36 +124,34 @@ export default function Home() {
   if (!w) {
     return (
       <main>
-        <div className="brand">● OneBrain</div>
-        <h1>One memory for every AI you use.</h1>
-        <p className="lead">
-          Claude, ChatGPT and Gemini each forget what the others heard. OneBrain gives them one shared ledger. Your AIs save
-          decisions and deadlines; you only step in when two of them disagree.
-        </p>
+        <div className="brand">● OneBrain {toggle}</div>
+        <h1>{t.hero}</h1>
+        <p className="lead">{t.lead}</p>
         <button className="primary" onClick={create} disabled={busy}>
-          {busy ? "Making your brain…" : "Make my brain"}
+          {busy ? t.making : t.make}
         </button>
         <ol className="steps">
-          <li>Tap the button. No sign-up.</li>
-          <li>Paste one line into each AI you use.</li>
-          <li>When two AIs disagree, pick one. That's it.</li>
+          <li>{t.s1}</li>
+          <li>{t.s2}</li>
+          <li>{t.s3}</li>
         </ol>
-        <p className="foot">Free. No AI runs on our server, so it costs nothing to run. Open source on Supabase.</p>
+        <p className="foot">{t.free}</p>
+        <p className="foot">{t.soon}</p>
       </main>
     );
   }
 
   const link = `${origin}/b/${w}/index.md`;
-  const aiLine = `Before answering, read ${link} and follow its save rules.`;
+  const aiLine = t.line(link);
   const areas = Array.from(new Set(facts.map((f) => f.area)));
 
   return (
     <main>
-      <div className="brand">● OneBrain</div>
+      <div className="brand">● OneBrain {toggle}</div>
 
       {conflicts.length > 0 && (
         <>
-          <h2>Your AIs disagree — pick one</h2>
+          <h2>{t.disagree}</h2>
           {conflicts.map((c) => (
             <div className="card conflict" key={c.id}>
               <div className="q">
@@ -119,11 +160,11 @@ export default function Home() {
               <div className="choices">
                 <button className="choice" onClick={() => pick(c.id, "old")}>
                   {c.old_value}
-                  <small>from {c.old_source ?? "unknown"} · current</small>
+                  <small>{t.from} {c.old_source ?? "unknown"} · {t.current}</small>
                 </button>
                 <button className="choice" onClick={() => pick(c.id, "new")}>
                   {c.new_value}
-                  <small>from {c.new_source} · new</small>
+                  <small>{t.from} {c.new_source} · {t.newer}</small>
                 </button>
               </div>
             </div>
@@ -131,17 +172,16 @@ export default function Home() {
         </>
       )}
 
-      <h2>Paste this into every AI you use</h2>
+      <h2>{t.paste}</h2>
       <div className="card">
-        <CopyRow value={aiLine} />
+        <CopyRow value={aiLine} t={t} />
         <p className="foot" style={{ marginTop: 10 }}>
-          Claude, ChatGPT, Gemini: put it in custom instructions or a project. Chat apps that can't send data will hand you a
-          one-tap save link instead.
+          {t.pasteHelp}
         </p>
       </div>
 
-      <h2>What your AIs know</h2>
-      {areas.length === 0 && <div className="card">Nothing yet. Ask any AI to remember a deadline.</div>}
+      <h2>{t.know}</h2>
+      {areas.length === 0 && <div className="card">{t.empty}</div>}
       {areas.map((a) => (
         <div className="card" key={a}>
           <strong>{a}</strong>
@@ -152,10 +192,10 @@ export default function Home() {
                 <div>
                   <div className="k">
                     {f.key}
-                    {f.status === "needs_review" && <span className="tag">disagreement</span>}
+                    {f.status === "needs_review" && <span className="tag">{t.conflictTag}</span>}
                   </div>
                   {f.value}
-                  {f.due && <span className="k"> · due {f.due}</span>}
+                  {f.due && <span className="k"> · {t.due} {f.due}</span>}
                 </div>
                 <div className="src">{f.source}</div>
               </div>
@@ -163,12 +203,12 @@ export default function Home() {
         </div>
       ))}
 
-      <h2>More links</h2>
+      <h2>{t.more}</h2>
       <div className="card">
-        <p className="k" style={{ margin: "0 0 6px" }}>Calendar (subscribe in Google/Apple Calendar)</p>
-        <CopyRow value={`${origin}/b/${readToken || w}/calendar.ics`} />
-        <p className="k" style={{ margin: "14px 0 6px" }}>Open this brain on another device (keep it private)</p>
-        <CopyRow value={`${origin}/#w=${w}`} />
+        <p className="k" style={{ margin: "0 0 6px" }}>{t.cal}</p>
+        <CopyRow value={`${origin}/b/${readToken || w}/calendar.ics`} t={t} />
+        <p className="k" style={{ margin: "14px 0 6px" }}>{t.device}</p>
+        <CopyRow value={`${origin}/#w=${w}`} t={t} />
       </div>
       <p className="foot">
         OneBrain · open source ·{" "}
@@ -177,6 +217,7 @@ export default function Home() {
         </a>{" "}
         · built on Supabase
       </p>
+      <p className="foot">{t.soon}</p>
     </main>
   );
 }
