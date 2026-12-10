@@ -1,6 +1,6 @@
 * { box-sizing: border-box; }
 :root {
-  --paper: #f6f2e9; --ink: #1c1a17; --muted: #7a7366; --rule: #ddd5c4; --accent: #1f6f4a; --warn: #b4521e; --warnbg: #fbe9dc;
+  --paper: #f6f2e9; --ink: #1c1a17; --muted: #7a7366; --rule: #ddd5c4; --accent: #1c1a17; --warn: #b4521e; --warnbg: #fbe9dc;
 }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
 main { max-width: 640px; margin: 0 auto; padding: 28px 22px 80px; }
