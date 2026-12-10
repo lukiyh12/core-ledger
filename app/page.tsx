@@ -19,7 +19,9 @@ const T = {
     know: "What your AIs know", empty: "Nothing yet. Ask any AI to remember a deadline.",
     more: "More links", cal: "{t.cal}", device: "{t.device}",
     due: "due", conflictTag: "disagreement", copy: "Copy", copied: "Copied",
-    soon: "Coming next: one-click connect for Claude, ChatGPT and Gemini (MCP / official connectors).",
+    soon: "Coming next: one-click connect for Claude, ChatGPT and Gemini (MCP / official connectors), and Google sign-in.",
+    save: "Save my brain", saveHelp: "Your brain lives at a private link. Email it to yourself so you never lose it.",
+    mailSubject: "My OneBrain link", mailBody: "Open my OneBrain (keep this private):",
     line: (l: string) => `Before answering, read ${l} and follow its save rules.`,
   },
   ko: {
@@ -34,7 +36,9 @@ const T = {
     know: "AI들이 아는 것", empty: "아직 비어 있어요. 아무 AI에게 마감 하나를 기억하라고 해 보세요.",
     more: "다른 링크", cal: "캘린더 (구글·애플 캘린더에서 구독)", device: "다른 기기에서 이 브레인 열기 (남에게 공유 금지)",
     due: "마감", conflictTag: "충돌", copy: "복사", copied: "복사됨",
-    soon: "다음 단계: Claude·ChatGPT·Gemini 원클릭 연결 (MCP·공식 커넥터).",
+    soon: "다음 단계: Claude·ChatGPT·Gemini 원클릭 연결 (MCP·공식 커넥터), 구글 로그인.",
+    save: "내 브레인 저장", saveHelp: "브레인은 비밀 링크에 있어요. 내 메일로 보내 두면 잃어버리지 않아요.",
+    mailSubject: "내 OneBrain 링크", mailBody: "내 OneBrain 열기 (남에게 공유 금지):",
     line: (l: string) => `답하기 전에 ${l} 를 읽고, 그 안의 저장 규칙을 따라 줘.`,
   },
 };
@@ -171,6 +175,14 @@ export default function Home() {
           ))}
         </>
       )}
+
+      <div className="card savebar">
+        <span>{t.saveHelp}</span>
+        <a className="savebtn" href={`mailto:?subject=${encodeURIComponent(t.mailSubject)}&body=${encodeURIComponent(`${t.mailBody}
+${origin}/#w=${w}`)}`}>
+          {t.save}
+        </a>
+      </div>
 
       <h2>{t.paste}</h2>
       <div className="card">
