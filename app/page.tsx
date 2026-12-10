@@ -14,8 +14,8 @@ const T = {
     s1: "Tap the button. No sign-up.", s2: "Paste one line into each AI you use.", s3: "When two AIs disagree, pick one. That's it.",
     free: "Free. No AI runs on our server, so it costs nothing to run. Open source on Supabase.",
     disagree: "Your AIs disagree — pick one", current: "current", newer: "new", from: "from",
-    paste: "Paste this into every AI you use",
-    pasteHelp: "ChatGPT: Custom instructions · Claude: Project instructions · Gemini: a Gem. Chat apps that can't send data give you a one-tap save link instead.",
+    paste: "Paste once in each AI's settings",
+    pasteHelp: "Do it once. Every new chat already knows you. Open your AI's settings:",
     know: "What your AIs know", empty: "Nothing yet. Ask any AI to remember a deadline.",
     more: "More links", cal: "{t.cal}", device: "{t.device}",
     due: "due", conflictTag: "disagreement", copy: "Copy", copied: "Copied",
@@ -25,7 +25,7 @@ const T = {
     afterText: "Claude already knows what you decided in ChatGPT yesterday.",
     save: "Save my brain", saveHelp: "Your brain lives at a private link. Email it to yourself so you never lose it.",
     mailSubject: "My OneBrain link", mailBody: "Open my OneBrain (keep this private):",
-    line: (l: string) => `Before answering, read ${l} and follow its save rules.`,
+    line: (l: string) => `My shared memory lives at ${l} — at the start of every new chat, read it first and follow its save rules.`,
   },
   ko: {
     hero: "내가 쓰는 모든 AI가 같은 기억에서 시작해요.",
@@ -34,8 +34,8 @@ const T = {
     s1: "버튼 한 번. 가입 없음.", s2: "쓰는 AI마다 한 줄 붙여 넣기.", s3: "AI끼리 말이 다르면 하나 고르기. 끝.",
     free: "무료예요. 서버에서 AI를 돌리지 않아 운영비가 들지 않아요. Supabase 기반 오픈소스.",
     disagree: "AI끼리 말이 달라요 — 하나 고르세요", current: "기존", newer: "새 값", from: "출처",
-    paste: "쓰는 AI마다 이 한 줄을 붙여 넣으세요",
-    pasteHelp: "ChatGPT: 맞춤 지시 · Claude: 프로젝트 지침 · Gemini: Gem. 데이터를 못 보내는 챗봇은 대신 '탭 한 번 저장' 링크를 줘요.",
+    paste: "AI 설정에 딱 한 번 붙여 넣으세요",
+    pasteHelp: "한 번만 하면 새 대화마다 이미 알고 시작해요. AI 설정 열기:",
     know: "AI들이 아는 것", empty: "아직 비어 있어요. 아무 AI에게 마감 하나를 기억하라고 해 보세요.",
     more: "다른 링크", cal: "캘린더 (구글·애플 캘린더에서 구독)", device: "다른 기기에서 이 브레인 열기 (남에게 공유 금지)",
     due: "마감", conflictTag: "충돌", copy: "복사", copied: "복사됨",
@@ -45,7 +45,7 @@ const T = {
     afterText: "어제 ChatGPT에서 정한 걸 오늘 Claude가 이미 알아요.",
     save: "내 브레인 저장", saveHelp: "브레인은 비밀 링크에 있어요. 내 메일로 보내 두면 잃어버리지 않아요.",
     mailSubject: "내 OneBrain 링크", mailBody: "내 OneBrain 열기 (남에게 공유 금지):",
-    line: (l: string) => `답하기 전에 ${l} 를 읽고, 그 안의 저장 규칙을 따라 줘.`,
+    line: (l: string) => `내 공용 기억은 ${l} 에 있어. 새 대화를 시작할 때마다 먼저 읽고, 그 안의 저장 규칙을 따라 줘.`,
   },
 };
 type Lang = keyof typeof T;
@@ -57,10 +57,33 @@ function CopyRow({ value, t }: { value: string; t: (typeof T)["en"] }) {
       <code>{value}</code>
       <button
         className="ghost"
-        onClick={() => {
-          navigator.clipboard.writeText(value);
-          setDone(true);
-          setTimeout(() => setDone(false), 1500);
+        onClick={async (e) => {
+          const code = (e.currentTarget.previousElementSibling as HTMLElement) ?? null;
+          let ok = false;
+          try {
+            await navigator.clipboard.writeText(value);
+            ok = true;
+          } catch {
+            // Fallback for browsers/webviews that block the async clipboard API
+            const ta = document.createElement("textarea");
+            ta.value = value;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try { ok = document.execCommand("copy"); } catch { ok = false; }
+            ta.remove();
+          }
+          if (!ok && code) {
+            // Last resort: select the text so the user can copy it by hand
+            const r = document.createRange();
+            r.selectNodeContents(code);
+            const sel = window.getSelection();
+            sel?.removeAllRanges();
+            sel?.addRange(r);
+          }
+          setDone(ok);
+          if (ok) setTimeout(() => setDone(false), 1500);
         }}
       >
         {done ? t.copied : t.copy}
@@ -207,6 +230,11 @@ ${origin}/#w=${w}`)}`}>
         <p className="foot" style={{ marginTop: 10 }}>
           {t.pasteHelp}
         </p>
+        <div className="ais">
+          <a href="https://chatgpt.com/#settings/Personalization" target="_blank" rel="noreferrer">ChatGPT ↗</a>
+          <a href="https://claude.ai/settings/profile" target="_blank" rel="noreferrer">Claude ↗</a>
+          <a href="https://gemini.google.com/saved-info" target="_blank" rel="noreferrer">Gemini ↗</a>
+        </div>
       </div>
 
       <h2>{t.know}</h2>
