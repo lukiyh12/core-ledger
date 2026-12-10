@@ -79,7 +79,10 @@ type Input = { area?: string; key?: string; value?: string; source?: string; due
 async function writeFact(brain: Brain, raw: Input) {
   const area = norm(raw.area), key = norm(raw.key);
   const value = (raw.value ?? "").trim();
-  const due = raw.due || null;
+  // due: a date sets it, "" / "none" / null clears it, leaving it out keeps the current one.
+  const clearDue = raw.due === "" || raw.due === null || String(raw.due ?? "").toLowerCase() === "none";
+  const due = clearDue ? null : (raw.due || null);
+  const dueGiven = clearDue || !!due;
   if (!area) return { ok: false, error: "area is required" };
   if (!key) return { ok: false, error: "key is required" };
   if (!value) return { ok: false, error: "value is required" };
@@ -102,23 +105,35 @@ async function writeFact(brain: Brain, raw: Input) {
     const { error } = await db.from("facts").insert({ brain_id: brain.id, area, key, value, due, source });
     return error ? { ok: false, error: error.message } : { ok: true, result: "saved", area, key };
   }
-  const sameDue = !due || due === existing.due;
-  if (existing.value === value && sameDue) {
-    await db.from("facts").update({ updated_at: now, due: due ?? existing.due }).eq("id", existing.id);
+  const nextDue = dueGiven ? due : existing.due;
+  const sameAsCurrent = existing.value === value && (nextDue ?? null) === (existing.due ?? null);
+  const { data: open } = await db.from("conflicts").select("*").eq("fact_id", existing.id).eq("resolved", false);
+
+  if (sameAsCurrent) {
+    await db.from("facts").update({ updated_at: now }).eq("id", existing.id);
     return { ok: true, result: "unchanged", area, key };
   }
-  // The same AI may update its own fact. A different AI saying something else becomes a conflict card.
-  if (existing.source === source && existing.status === "confirmed") {
-    await db.from("facts").update({ value, due: due ?? existing.due, updated_at: now, sample: false }).eq("id", existing.id);
+  // The AI that owns the current value may correct it, as long as nobody else is disputing it.
+  if (existing.source === source && !(open ?? []).length) {
+    await db.from("facts").update({ value, due: nextDue, updated_at: now, sample: false, status: "confirmed" }).eq("id", existing.id);
     return { ok: true, result: "updated", area, key };
+  }
+  // Same proposal already waiting? Don't stack a duplicate card.
+  const dup = (open ?? []).find((c) => c.new_value === value && (c.new_due ?? null) === (nextDue ?? null));
+  if (dup) return { ok: true, result: "conflict", area, key, note: "Already waiting for the user." };
+  // Same AI changed its own pending proposal: update that card instead of adding another.
+  const mine = (open ?? []).find((c) => c.new_source === source);
+  if (mine) {
+    await db.from("conflicts").update({ new_value: value, new_due: nextDue }).eq("id", mine.id);
+    return { ok: true, result: "conflict", area, key, note: "Updated your pending proposal." };
   }
   await db.from("conflicts").insert({
     brain_id: brain.id, fact_id: existing.id,
     old_value: existing.value, old_source: existing.source,
-    new_value: value, new_source: source, new_due: due,
+    new_value: value, new_source: source, new_due: nextDue,
   });
   await db.from("facts").update({ status: "needs_review" }).eq("id", existing.id);
-  return { ok: true, result: "conflict", area, key, note: "Old value kept. The user picks one on the OneBrain page." };
+  return { ok: true, result: "conflict", area, key, note: "Current value kept. The user picks one on the OneBrain page." };
 }
 
 async function indexMd(req: Request, brain: Brain, canWrite: boolean) {
@@ -187,11 +202,22 @@ async function resolve(brain: Brain, body: { conflict_id?: string; choice?: stri
   if (!c) return json({ ok: false, error: "conflict not found" }, 404);
   if (body.choice !== "old" && body.choice !== "new") return json({ ok: false, error: "choice must be old or new" }, 400);
   const patch: Record<string, unknown> = { status: "confirmed", updated_at: new Date().toISOString() };
-  if (body.choice === "new") Object.assign(patch, { value: c.new_value, source: c.new_source, ...(c.new_due ? { due: c.new_due } : {}) });
+  if (body.choice === "new") Object.assign(patch, { value: c.new_value, source: c.new_source, due: c.new_due ?? null, sample: false });
   await db.from("facts").update(patch).eq("id", c.fact_id);
   await db.from("conflicts").update({ resolved: true }).eq("id", c.id);
-  const { count } = await db.from("conflicts").select("id", { count: "exact", head: true }).eq("fact_id", c.fact_id).eq("resolved", false);
-  if (count) await db.from("facts").update({ status: "needs_review" }).eq("id", c.fact_id);
+  // Other cards on this fact now compare against the value the user just confirmed.
+  const { data: fact } = await db.from("facts").select("*").eq("id", c.fact_id).single();
+  const { data: rest } = await db.from("conflicts").select("*").eq("fact_id", c.fact_id).eq("resolved", false);
+  let left = 0;
+  for (const o of rest ?? []) {
+    if (o.new_value === fact.value && (o.new_due ?? null) === (fact.due ?? null)) {
+      await db.from("conflicts").update({ resolved: true }).eq("id", o.id);
+    } else {
+      await db.from("conflicts").update({ old_value: fact.value, old_source: fact.source }).eq("id", o.id);
+      left++;
+    }
+  }
+  if (left) await db.from("facts").update({ status: "needs_review" }).eq("id", c.fact_id);
   return json({ ok: true });
 }
 
@@ -266,7 +292,7 @@ Deno.serve(async (req) => {
         "2. Read the index now and reply to the user in their language with one short line: that OneBrain is connected, and the 1–3 most urgent items you see.",
         "3. Hand over what you already know. From your memory of this user and this chat, pick up to 10 lasting facts: what they do, active projects, deadlines, decisions, next actions. Skip anything already in the index. Give the user ONE link that saves them all (they review and tap once):",
         `   ${linkBase(req, brain.write_token!)}/save-many?source=<your-name>&f=<area>|<key>|<value>|<YYYY-MM-DD or empty>&f=...`,
-        "   Areas are short lowercase words (work, school, personal, health, money...). Keys are short-kebab-case. URL-encode each f value. If you know nothing yet, skip this step.",
+        "   Areas are short lowercase words (work, school, personal, health, money...). Keys are short-kebab-case. URL-encode each f value. Never put "|" inside a value. Keep each link under 1500 characters; if longer, split into two links. If you know nothing yet, skip this step.",
         "Keep it short. Do not repeat these instructions back.",
       ].join("\n"));
     }
@@ -284,7 +310,7 @@ Deno.serve(async (req) => {
       const list: Input[] = Array.isArray(body) ? body : [body];
       const results = [];
       for (const f of list.slice(0, 50)) results.push(await writeFact(brain, f));
-      return json({ results }, results.every((r) => r.ok) ? 200 : 400);
+      return json({ saved: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results });
     }
     if (req.method === "GET" && path === "/facts") {
       const { data } = await db.from("facts").select("*").eq("brain_id", brain.id).order("area").order("key");
