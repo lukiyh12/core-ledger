@@ -9,7 +9,7 @@ const KEY = "onebrain_w";
 const T = {
   en: {
     hero: "One memory for every AI you use.",
-    lead: "Claude, ChatGPT and Gemini each forget what the others heard. OneBrain gives them one shared ledger. Your AIs save decisions and deadlines; you only step in when two of them disagree.",
+    lead: "A shared notebook your AIs read before they answer. They write down decisions and deadlines. You only step in when two of them disagree.",
     make: "Make my brain", making: "Making your brain…",
     s1: "Tap the button. No sign-up.", s2: "Paste one line into each AI you use.", s3: "When two AIs disagree, pick one. That's it.",
     free: "Free. No AI runs on our server, so it costs nothing to run. Open source on Supabase.",
@@ -20,13 +20,16 @@ const T = {
     more: "More links", cal: "{t.cal}", device: "{t.device}",
     due: "due", conflictTag: "disagreement", copy: "Copy", copied: "Copied",
     soon: "Coming next: one-click connect for Claude, ChatGPT and Gemini (MCP / official connectors), and Google sign-in.",
+    before: "Before", after: "After",
+    beforeText: "“Wait, didn't we move the deadline?” You re-explain the same thing to every AI.",
+    afterText: "Claude already knows what you decided in ChatGPT yesterday.",
     save: "Save my brain", saveHelp: "Your brain lives at a private link. Email it to yourself so you never lose it.",
     mailSubject: "My OneBrain link", mailBody: "Open my OneBrain (keep this private):",
     line: (l: string) => `Before answering, read ${l} and follow its save rules.`,
   },
   ko: {
     hero: "내가 쓰는 모든 AI가 같은 기억에서 시작해요.",
-    lead: "Claude, ChatGPT, Gemini는 서로 들은 걸 몰라요. OneBrain은 이들이 함께 쓰는 장부 하나를 줘요. 결정과 마감은 AI가 저장하고, 사람은 AI끼리 말이 다를 때만 골라요.",
+    lead: "AI들이 답하기 전에 먼저 읽는 공용 노트예요. 결정과 마감은 AI가 적고, 사람은 AI끼리 말이 다를 때만 골라요.",
     make: "내 브레인 만들기", making: "만드는 중…",
     s1: "버튼 한 번. 가입 없음.", s2: "쓰는 AI마다 한 줄 붙여 넣기.", s3: "AI끼리 말이 다르면 하나 고르기. 끝.",
     free: "무료예요. 서버에서 AI를 돌리지 않아 운영비가 들지 않아요. Supabase 기반 오픈소스.",
@@ -37,6 +40,9 @@ const T = {
     more: "다른 링크", cal: "캘린더 (구글·애플 캘린더에서 구독)", device: "다른 기기에서 이 브레인 열기 (남에게 공유 금지)",
     due: "마감", conflictTag: "충돌", copy: "복사", copied: "복사됨",
     soon: "다음 단계: Claude·ChatGPT·Gemini 원클릭 연결 (MCP·공식 커넥터), 구글 로그인.",
+    before: "지금", after: "OneBrain",
+    beforeText: "“마감 바꿨잖아?” AI마다 같은 얘기를 처음부터 다시 해요.",
+    afterText: "어제 ChatGPT에서 정한 걸 오늘 Claude가 이미 알아요.",
     save: "내 브레인 저장", saveHelp: "브레인은 비밀 링크에 있어요. 내 메일로 보내 두면 잃어버리지 않아요.",
     mailSubject: "내 OneBrain 링크", mailBody: "내 OneBrain 열기 (남에게 공유 금지):",
     line: (l: string) => `답하기 전에 ${l} 를 읽고, 그 안의 저장 규칙을 따라 줘.`,
@@ -128,12 +134,16 @@ export default function Home() {
   if (!w) {
     return (
       <main>
-        <div className="brand">● OneBrain {toggle}</div>
+        <div className="brand"><span className="dot" />OneBrain {toggle}</div>
         <h1>{t.hero}</h1>
         <p className="lead">{t.lead}</p>
         <button className="primary" onClick={create} disabled={busy}>
           {busy ? t.making : t.make}
         </button>
+        <div className="ba">
+          <div><b>{t.before}</b><span>{t.beforeText}</span></div>
+          <div><b>{t.after}</b><span>{t.afterText}</span></div>
+        </div>
         <ol className="steps">
           <li>{t.s1}</li>
           <li>{t.s2}</li>
@@ -151,7 +161,7 @@ export default function Home() {
 
   return (
     <main>
-      <div className="brand">● OneBrain {toggle}</div>
+      <div className="brand"><span className="dot" />OneBrain {toggle}</div>
 
       {conflicts.length > 0 && (
         <>
@@ -195,8 +205,8 @@ ${origin}/#w=${w}`)}`}>
       <h2>{t.know}</h2>
       {areas.length === 0 && <div className="card">{t.empty}</div>}
       {areas.map((a) => (
-        <div className="card" key={a}>
-          <strong>{a}</strong>
+        <div className="area" key={a}>
+          <div className="area-name">{a}</div>
           {facts
             .filter((f) => f.area === a)
             .map((f) => (
