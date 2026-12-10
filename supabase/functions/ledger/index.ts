@@ -333,7 +333,7 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
     if (req.method === "GET" && path === "/conflicts") {
-      const { data } = await db.from("conflicts").select("*, facts(area, key, due)").eq("brain_id", brain.id).eq("resolved", false).order("created_at");
+      const { data } = await db.from("conflicts").select("*, facts(area, key, due, sample)").eq("brain_id", brain.id).eq("resolved", false).order("created_at");
       return json(data ?? []);
     }
     if (req.method === "POST" && path === "/resolve") return await resolve(brain, await req.json());

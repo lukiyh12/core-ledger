@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 
 type Fact = { id: string; area: string; key: string; value: string; due: string | null; source: string; status: string; updated_at: string };
-type Conflict = { id: string; old_value: string; old_source: string | null; new_value: string; new_source: string; new_due: string | null; facts: { area: string; key: string; due: string | null } };
+type Conflict = { id: string; old_value: string; old_source: string | null; new_value: string; new_source: string; new_due: string | null; facts: { area: string; key: string; due: string | null; sample?: boolean } };
 
 const KEY = "onebrain_w";
 
@@ -21,10 +21,10 @@ const T = {
     more: "More links", cal: "Calendar feed", device: "Open on another device (keep private)",
     due: "due", conflictTag: "disagreement", copy: "Copy", copied: "Copied",
     soon: "Coming next: one-click connect for Claude, ChatGPT and Gemini (MCP / official connectors), and Google sign-in.",
-    footer: "Free, open source, built on Supabase", del: "Delete", samplesNote: "These are examples.", clearSamples: "Clear examples",
+    footer: "Free, open source, built on Supabase", del: "Delete", samplesNote: "Everything here is an example for now.", sampleHint: "When two AIs disagree, you'll see a card like this. Tap one.", clearSamples: "Clear examples",
     rotate: "Make new links", rotateNote: "Link leaked?", rotateAsk: "Old links stop working right away. Continue?",
     before: "Before", after: "After", err: "That didn't go through. Tap again?",
-    example: "The one line you'll paste:",
+    example: "Example",
     beforeText: "“Wait, didn't we move the deadline?” You re-explain the same thing to every AI.",
     afterText: "Claude already knows what you decided in ChatGPT yesterday.",
     save: "Email me my link", phone: "Open on phone", saveHelp: "Lose this tab, keep your brain.",
@@ -44,10 +44,10 @@ const T = {
     more: "다른 링크", cal: "캘린더 구독", device: "다른 기기에서 열기 (공유 금지)",
     due: "마감", conflictTag: "충돌", copy: "복사", copied: "복사됨",
     soon: "다음 단계: Claude·ChatGPT·Gemini 원클릭 연결 (MCP·공식 커넥터), 구글 로그인.",
-    footer: "무료 · 오픈소스 · Supabase", del: "삭제", samplesNote: "예시예요.", clearSamples: "예시 지우기",
+    footer: "무료 · 오픈소스 · Supabase", del: "삭제", samplesNote: "지금 보이는 건 예시예요.", sampleHint: "AI끼리 말이 다르면 이렇게 물어봐요. 눌러서 골라 보세요.", clearSamples: "예시 지우기",
     rotate: "링크 새로 만들기", rotateNote: "링크가 새어 나갔나요?", rotateAsk: "예전 링크는 바로 끊겨요. 계속할까요?",
     before: "지금", after: "OneBrain", err: "잘 안 됐어요. 한 번 더 눌러 주세요.",
-    example: "붙여 넣을 한 줄은 이렇게 생겼어요:",
+    example: "예시",
     beforeText: "“마감 바꿨잖아?” AI마다 같은 얘기를 처음부터 다시 해요.",
     afterText: "어제 ChatGPT에서 정한 걸 오늘 Claude가 이미 알아요.",
     save: "내 링크 메일로 받기", phone: "폰에서 열기", saveHelp: "탭을 닫아도 브레인은 그대로.",
@@ -231,6 +231,13 @@ export default function Home() {
     <main className={lang}>
       <div className="brand"><span className="dot" />OneBrain {toggle}</div>
 
+      {hasSamples && (
+        <div className="samplebar top">
+          <span>{t.samplesNote}</span>
+          <button className="ghost" onClick={clearSamples}>{t.clearSamples}</button>
+        </div>
+      )}
+
       {conflicts.length > 0 && (
         <>
           <h2>{t.disagree}</h2>
@@ -238,6 +245,8 @@ export default function Home() {
             <div className="card conflict" key={c.id}>
               <div className="q">
                 {c.facts.area} / {c.facts.key}
+                {c.facts.sample && <span className="badge">{t.example}</span>}
+                {c.facts.sample && <div className="hint">{t.sampleHint}</div>}
               </div>
               <div className="choices">
                 <button className="choice" onClick={() => pick(c.id, "old")}>
@@ -280,12 +289,7 @@ ${origin}/#w=${w}`)}`}>
       </div>
 
       <h2>{t.know}</h2>
-      {hasSamples && (
-        <div className="samplebar">
-          <span>{t.samplesNote}</span>
-          <button className="ghost" onClick={clearSamples}>{t.clearSamples}</button>
-        </div>
-      )}
+
       {areas.length === 0 && <div className="card">{t.empty}</div>}
       {areas.map((a) => (
         <div className="area" key={a}>
