@@ -27,7 +27,7 @@ const T = {
     example: "Example",
     beforeText: "“Wait, didn't we move the deadline?” You re-explain the same thing to every AI.",
     afterText: "Claude already knows what you decided in ChatGPT yesterday.",
-    save: "Email me my link", phone: "Open on phone", saveHelp: "Lose this tab, keep your brain.",
+    save: "Email it to myself", copyLink: "Copy my link", phone: "Open on phone", saveHelp: "Keep your link. It's the only way back in.",
     mailSubject: "My OneBrain link", mailBody: "Open my OneBrain (keep this private):",
     line: (l: string) => `Read ${l.replace(/index\.md$/, "setup")} and do what it says.`,
   },
@@ -50,7 +50,7 @@ const T = {
     example: "예시",
     beforeText: "“마감 바꿨잖아?” AI마다 같은 얘기를 처음부터 다시 해요.",
     afterText: "어제 ChatGPT에서 정한 걸 오늘 Claude가 이미 알아요.",
-    save: "내 링크 메일로 받기", phone: "폰에서 열기", saveHelp: "탭을 닫아도 브레인은 그대로.",
+    save: "나에게 메일로 보내기", copyLink: "내 링크 복사", phone: "폰에서 열기", saveHelp: "내 링크를 챙겨 두세요. 다시 들어오는 유일한 길이에요.",
     mailSubject: "내 OneBrain 링크", mailBody: "내 OneBrain 열기 (남에게 공유 금지):",
     line: (l: string) => `${l.replace(/index\.md$/, "setup")} 읽고 거기 적힌 대로 해 줘.`,
   },
@@ -107,6 +107,7 @@ export default function Home() {
   const [readToken, setReadToken] = useState("");
   const [hasSamples, setHasSamples] = useState(false);
   const [qr, setQr] = useState("");
+  const [linkCopied, setLinkCopied] = useState(false);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [origin, setOrigin] = useState("");
   const [lang, setLang] = useState<Lang>("en");
@@ -269,6 +270,9 @@ export default function Home() {
 ${origin}/#w=${w}`)}`}>
           {t.save}
         </a>
+        <button className="ghost" onClick={() => { navigator.clipboard?.writeText(`${origin}/#w=${w}`).catch(() => {}); setLinkCopied(true); setTimeout(() => setLinkCopied(false), 1500); }}>
+          {linkCopied ? t.copied : t.copyLink}
+        </button>
         <button className="ghost" onClick={async () => setQr(qr ? "" : await QRCode.toDataURL(`${origin}/#w=${w}`, { margin: 1, width: 220, color: { dark: "#1c1a17", light: "#f6f2e9" } }))}>
           {t.phone}
         </button>
