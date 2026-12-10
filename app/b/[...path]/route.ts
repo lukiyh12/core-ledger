@@ -9,10 +9,10 @@ function confirmPage(token: string, p: URLSearchParams) {
   const fact = { area: p.get("area") ?? "", key: p.get("key") ?? "", value: p.get("value") ?? "", source: p.get("source") ?? "chat", due: p.get("due") || null };
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Save to OneBrain</title><style>
-body{margin:0;background:#0b0f0d;color:#e8f0ec;font:17px/1.5 system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo",sans-serif}
-main{max-width:460px;margin:0 auto;padding:40px 20px}.b{color:#3ecf8e;font-weight:700;margin-bottom:20px}
-.c{background:#141a17;border:1px solid #24302a;border-radius:14px;padding:18px;margin-bottom:18px}.k{color:#8a9a92;font-size:13px}
-button{width:100%;font:inherit;font-weight:700;border:0;border-radius:12px;padding:16px;background:#3ecf8e;color:#06130c;cursor:pointer}
+body{margin:0;background:#f6f2e9;color:#1c1a17;font:17px/1.5 system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+main{max-width:460px;margin:0 auto;padding:40px 20px}.b{font-weight:700;margin-bottom:20px}
+.c{background:#fffdf8;border:1px solid #ddd5c4;border-radius:14px;padding:18px;margin-bottom:18px}.k{color:#7a7366;font-size:13px}
+button{width:100%;font:inherit;font-weight:700;border:0;border-radius:999px;padding:16px;background:#1c1a17;color:#f6f2e9;cursor:pointer}
 #r{margin-top:16px;font-weight:600}</style></head><body><main>
 <div class="b">● OneBrain</div>
 <div class="c"><div class="k">${esc(fact.area)} / ${esc(fact.key)}${fact.due ? " · due " + esc(fact.due) : ""}</div>

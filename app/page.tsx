@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 type Fact = { id: string; area: string; key: string; value: string; due: string | null; source: string; status: string; updated_at: string };
-type Conflict = { id: string; old_value: string; old_source: string | null; new_value: string; new_source: string; facts: { area: string; key: string } };
+type Conflict = { id: string; old_value: string; old_source: string | null; new_value: string; new_source: string; new_due: string | null; facts: { area: string; key: string; due: string | null } };
 
 const KEY = "onebrain_w";
 
@@ -245,11 +245,11 @@ export default function Home() {
               <div className="choices">
                 <button className="choice" onClick={() => pick(c.id, "old")}>
                   {c.old_value}
-                  <small>{t.from} {c.old_source ?? "unknown"} · {t.current}</small>
+                  <small>{c.facts.due && <>{t.due} {c.facts.due} · </>}{t.from} {c.old_source ?? "unknown"} · {t.current}</small>
                 </button>
                 <button className="choice" onClick={() => pick(c.id, "new")}>
                   {c.new_value}
-                  <small>{t.from} {c.new_source} · {t.newer}</small>
+                  <small>{(c.new_due || c.facts.due) && <>{t.due} {c.new_due || c.facts.due} · </>}{t.from} {c.new_source} · {t.newer}</small>
                 </button>
               </div>
             </div>

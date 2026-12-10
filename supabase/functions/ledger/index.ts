@@ -102,7 +102,8 @@ async function writeFact(brain: Brain, raw: Input) {
     const { error } = await db.from("facts").insert({ brain_id: brain.id, area, key, value, due, source });
     return error ? { ok: false, error: error.message } : { ok: true, result: "saved", area, key };
   }
-  if (existing.value === value) {
+  const sameDue = !due || due === existing.due;
+  if (existing.value === value && sameDue) {
     await db.from("facts").update({ updated_at: now, due: due ?? existing.due }).eq("id", existing.id);
     return { ok: true, result: "unchanged", area, key };
   }
@@ -137,7 +138,7 @@ async function indexMd(req: Request, brain: Brain, canWrite: boolean) {
   if (!areas.size) L.push(`(empty — nothing saved yet)`);
   for (const [area, list] of areas) {
     const latest = list[0];
-    L.push(`- **${area}** (${list.length}, updated ${String(latest.updated_at).slice(0, 10)}) → ${rb}/area/${area}.md`);
+    L.push(`- **${area}** (${list.length}, updated ${String(latest.updated_at).slice(0, 10)}) → ${rb}/area/${encodeURIComponent(area)}.md`);
     L.push(`  latest: ${latest.key} = ${q(latest.value.slice(0, 80))}`);
     L.push(`  keys: ${list.map((f) => f.key + (f.status === "needs_review" ? "⚠️" : "")).join(", ")}`);
   }
@@ -175,7 +176,7 @@ async function calendar(brain: Brain) {
   const ev = (data ?? []).map((f) => [
     "BEGIN:VEVENT", `UID:${f.id}@onebrain`, `DTSTAMP:${stamp}`,
     `DTSTART;VALUE=DATE:${String(f.due).replace(/-/g, "")}`,
-    `SUMMARY:${icsEsc(`[${f.area}] ${f.key}: ${f.value}`.slice(0, 120))}`,
+    `SUMMARY:${icsEsc(`${f.status === "needs_review" ? "[확인 필요 / unconfirmed] " : ""}[${f.area}] ${f.key}: ${f.value}`.slice(0, 140))}`,
     `DESCRIPTION:${icsEsc(`${f.value} (from ${f.source})`)}`, "END:VEVENT",
   ].join("\r\n"));
   return text(["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//OneBrain//EN", "X-WR-CALNAME:OneBrain", ...ev, "END:VCALENDAR"].join("\r\n"), 200, "text/calendar; charset=utf-8");
@@ -306,7 +307,7 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
     if (req.method === "GET" && path === "/conflicts") {
-      const { data } = await db.from("conflicts").select("*, facts(area, key)").eq("brain_id", brain.id).eq("resolved", false).order("created_at");
+      const { data } = await db.from("conflicts").select("*, facts(area, key, due)").eq("brain_id", brain.id).eq("resolved", false).order("created_at");
       return json(data ?? []);
     }
     if (req.method === "POST" && path === "/resolve") return await resolve(brain, await req.json());
