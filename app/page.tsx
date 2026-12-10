@@ -98,8 +98,15 @@ export default function Home() {
 
   const load = useCallback(async () => {
     if (!w) return;
+    const fr = await fetch(`/b/${w}/facts`);
+    if (fr.status === 404) {
+      // Link no longer exists (old or mistyped). Start fresh instead of showing an empty brain.
+      localStorage.removeItem(KEY);
+      setW(null);
+      return;
+    }
     const [f, c] = await Promise.all([
-      fetch(`/b/${w}/facts`).then((r) => r.json()),
+      fr.json(),
       fetch(`/b/${w}/conflicts`).then((r) => r.json()),
     ]);
     setFacts(f.facts ?? []);
